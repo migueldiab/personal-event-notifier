@@ -5,7 +5,20 @@ require "weekly_local_events/notifier"
 require "weekly_local_events/event"
 
 RSpec.describe WeeklyLocalEvents::Notifier do
-  let(:config) { WeeklyLocalEvents::Config.new }
+  # Credentials come from ENV here so the notifier examples are reproducible on
+  # a machine without ~/.hermes/weekly_local_events/config.yml.
+  around do |example|
+    original_channel = ENV["NOTIFICATION_CHANNEL_ID"]
+    original_token = ENV["TELEGRAM_BOT_TOKEN"]
+    ENV["NOTIFICATION_CHANNEL_ID"] ||= "-1004330304115"
+    ENV["TELEGRAM_BOT_TOKEN"] ||= "123456:ABC-DEF"
+    example.run
+  ensure
+    ENV["NOTIFICATION_CHANNEL_ID"] = original_channel
+    ENV["TELEGRAM_BOT_TOKEN"] = original_token
+  end
+
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:notifier) { described_class.new(config) }
   let(:bot_token) { config.telegram_bot_token }
   let(:channel_id) { config.notification_channel_id.to_s }

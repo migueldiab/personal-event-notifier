@@ -8,6 +8,16 @@ require "yaml"
 # require_relative "../../lib/weekly_local_events"
 
 RSpec.describe WeeklyLocalEvents::Config do
+  # These examples assert both the presence and the absence of credential keys,
+  # so a developer's own Telegram env vars must not leak into them.
+  around do |example|
+    names = %w[NOTIFICATION_CHANNEL_ID TELEGRAM_BOT_TOKEN]
+    originals = names.to_h { |name| [name, ENV.delete(name)] }
+    example.run
+  ensure
+    originals.each { |name, value| ENV[name] = value }
+  end
+
   # Retain the Tempfile object itself; dropping it lets GC unlink the path mid-example.
   let(:config_file) { Tempfile.new(["config", ".yml"]) }
   let(:config_path) { config_file.path }

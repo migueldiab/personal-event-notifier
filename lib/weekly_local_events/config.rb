@@ -31,13 +31,20 @@ module WeeklyLocalEvents
 
     REQUIRED_KEYS = %w[notification_channel_id telegram_bot_token].freeze
 
+    # Build a config that only carries defaults plus ENV, without requiring the
+    # notification credentials the CLI insists on. Scrapers and specs need
+    # timeouts, retries and a date range; they must not depend on Telegram keys.
+    def self.defaults_only
+      new(require_credentials: false)
+    end
+
     attr_reader :sites, :enabled_scrapers, :log_level, :date_range_days, :request_timeout,
                 :request_delay, :max_retries, :max_events_per_batch, :cached_fixture_path
 
-    def initialize
+    def initialize(require_credentials: true)
       @raw = load_from_yaml
       apply_env_overrides
-      validate!
+      validate! if require_credentials
       build_attributes
     end
 

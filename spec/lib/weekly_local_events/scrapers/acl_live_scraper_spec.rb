@@ -8,7 +8,7 @@ require "weekly_local_events/scrapers/acl_live_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::ACLLiveScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
     { name: "acl_live", base_url: "https://www.acllive.com",

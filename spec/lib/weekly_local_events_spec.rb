@@ -5,6 +5,19 @@ require "tempfile"
 require "yaml"
 
 RSpec.describe WeeklyLocalEvents do
+  # The module-level accessors build a strict Config, so give every example in
+  # this file credentials instead of depending on ~/.hermes/.../config.yml.
+  around do |example|
+    original_channel = ENV["NOTIFICATION_CHANNEL_ID"]
+    original_token = ENV["TELEGRAM_BOT_TOKEN"]
+    ENV["NOTIFICATION_CHANNEL_ID"] ||= "-1004330304115"
+    ENV["TELEGRAM_BOT_TOKEN"] ||= "123456:ABC-DEF"
+    example.run
+  ensure
+    ENV["NOTIFICATION_CHANNEL_ID"] = original_channel
+    ENV["TELEGRAM_BOT_TOKEN"] = original_token
+  end
+
   describe ".config" do
     it "returns a Config instance" do
       expect(described_class.config).to be_a(WeeklyLocalEvents::Config)
