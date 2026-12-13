@@ -131,6 +131,38 @@ RSpec.describe WeeklyLocalEvents::Application do
       expect(notifier).not_to have_received(:notify)
     end
 
+    it "reports failure when Telegram rejects the message" do
+      rejection = WeeklyLocalEvents::TelegramResponse.new(
+        success: false, error: "Bad Request: chat not found"
+      )
+      allow(notifier).to receive(:notify).and_return(rejection)
+
+      summary = described_class.new(config).run(dry_run: false, notify: true)
+
+      expect(summary.notification.success?).to be(false)
+      expect(summary.notification.error).to eq("Bad Request: chat not found")
+      expect(summary.notification.events_sent).to eq(0)
+    end
+
+    it "reports failure when notifications are not configured" do
+      # The notifier double returns nil, which is what Notifier#notify does when
+      # credentials are missing; that must not look like a delivered digest.
+      summary = described_class.new(config).run(dry_run: false, notify: true)
+
+      expect(summary.notification.success?).to be(false)
+      expect(summary.notification.error).to eq("notifications not configured")
+    end
+
+    it "reports success when Telegram accepts the message" do
+      allow(notifier).to receive(:notify)
+        .and_return(WeeklyLocalEvents::TelegramResponse.new(success: true, message_id: 7))
+
+      summary = described_class.new(config).run(dry_run: false, notify: true)
+
+      expect(summary.notification.success?).to be(true)
+      expect(summary.notification.events_sent).to eq(1)
+    end
+
     it "passes config into Aggregator.new so --days overrides are honoured" do
       described_class.new(config).run(dry_run: true, notify: false)
 

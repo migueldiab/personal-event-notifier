@@ -17,6 +17,21 @@ RSpec.describe WeeklyLocalEvents::Summary do
     end
   end
 
+  describe "#notification" do
+    it "carries the NotificationResult from the run" do
+      result = WeeklyLocalEvents::NotificationResult.new(
+        success: false, events_sent: 0, error: "chat not found"
+      )
+      summary = described_class.new(total: 0, sources: {}, notification: result)
+
+      expect(summary.notification).to equal(result)
+    end
+
+    it "defaults to nil when no notification was attempted" do
+      expect(described_class.new(total: 0, sources: {}).notification).to be_nil
+    end
+  end
+
   describe "#to_h" do
     it "includes the events alongside the counts" do
       events = [instance_double(WeeklyLocalEvents::Event)]
