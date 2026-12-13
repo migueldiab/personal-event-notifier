@@ -795,8 +795,6 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       notifier.instance_variable_set(:@last_send_at, nil)
 
       expect { notifier.send(:check_rate_limit!) }.not_to raise_error
-      :1
-
     end
 
     it "does not sleep when enough time has passed" do
