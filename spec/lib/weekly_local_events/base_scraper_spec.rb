@@ -191,12 +191,56 @@ RSpec.describe WeeklyLocalEvents::BaseScraper do
         .to raise_error(ArgumentError, /Invalid URL/)
     end
 
-    it "applies the rate limit delay before retrying a failed request" do
+    it "retries the whole budget, backing off between attempts" do
       stub_request(:get, events_url).to_return(status: 500)
 
-      expect(scraper).to receive(:sleep).with(0.25).once
+      expect(scraper).to receive(:sleep).with(0.25).ordered
+      expect(scraper).to receive(:sleep).with(0.5).ordered
 
       expect { scraper.fetch(events_url) }.to raise_error(WeeklyLocalEvents::ScraperError)
+      expect(a_request(:get, events_url)).to have_been_made.times(3)
+    end
+
+    it "does not retry a 404" do
+      stub_request(:get, events_url).to_return(status: 404)
+
+      expect { scraper.fetch(events_url) }.to raise_error(WeeklyLocalEvents::NotFoundError)
+      expect(a_request(:get, events_url)).to have_been_made.once
+    end
+
+    it "follows a redirect and parses the destination page" do
+      stub_request(:get, events_url)
+        .to_return(status: 301, headers: { "Location" => "/calendar/?date=2026-12-13" })
+      stub_request(:get, "https://example.com/calendar/?date=2026-12-13")
+        .to_return(status: 200, body: html_response)
+
+      expect(scraper.fetch(events_url)).to be_a(Nokogiri::HTML5::Document)
+      expect(a_request(:get, "https://example.com/calendar/?date=2026-12-13")).to have_been_made.once
+    end
+
+    it "follows a redirect to another host" do
+      stub_request(:get, events_url)
+        .to_return(status: 301, headers: { "Location" => "https://other.example/events" })
+      stub_request(:get, "https://other.example/events").to_return(status: 200, body: html_response)
+
+      expect(scraper.fetch(events_url)).to be_a(Nokogiri::HTML5::Document)
+    end
+
+    it "gives up with ScraperError when a redirect chain never settles" do
+      stub_request(:get, events_url)
+        .to_return(status: 301, headers: { "Location" => "/loop" })
+      stub_request(:get, "https://example.com/loop")
+        .to_return(status: 301, headers: { "Location" => "/loop" })
+
+      expect { scraper.fetch(events_url) }
+        .to raise_error(WeeklyLocalEvents::ScraperError, /Failed after 3 attempts.*Too many redirects/)
+    end
+
+    it "raises ScraperError for a redirect with no Location header" do
+      stub_request(:get, events_url).to_return(status: 302)
+
+      expect { scraper.fetch(events_url) }
+        .to raise_error(WeeklyLocalEvents::ScraperError, /Failed after 3 attempts.*without Location/)
     end
 
     it "does not back off when max_retries is one" do
