@@ -138,12 +138,12 @@ RSpec.describe WeeklyLocalEvents::Config do
 
   describe "cached fixture path" do
     it "reads cached_fixture_path from YAML" do
+      fixture = File.join(__dir__, "..", "..", "fixtures", "cached_calendar.html")
       File.write(config_path, yaml_content.merge(
-        "cached_fixture_path" => "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/cached_calendar.html"
+        "cached_fixture_path" => fixture
       ).to_yaml)
 
-      expect(described_class.new.cached_fixture_path)
-        .to eq("/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/cached_calendar.html")
+      expect(described_class.new.cached_fixture_path).to eq(fixture)
     end
 
     it "defaults to nil when no cached fixture is configured" do
