@@ -203,14 +203,15 @@ if options[:subcommand] == "weekly_local_sites"
   end
 
   if options[:subcommand_arg] == "all"
-    # Run all registered scrapers
+    # Run the configured (active) scrapers, not every registered source: some
+    # sources are intentionally opt-in and must not be fetched by default.
     begin
       registry = WeeklyLocalEvents::ScraperRegistry.new(config)
-      all_scrapers = registry.all
-      logger.info "Running all #{all_scrapers.size} registered scrapers..."
+      active_scrapers = registry.active
+      logger.info "Running #{active_scrapers.size} active scrapers..."
 
       all_events = []
-      all_scrapers.each do |scraper|
+      active_scrapers.each do |scraper|
         begin
           events = scraper.scrape
           logger.info "  #{scraper.name}: #{events.size} events"
@@ -234,8 +235,10 @@ if options[:subcommand] == "weekly_local_sites"
       if options[:json]
         output = {
           total: aggregated.size,
-          sources: all_scrapers.map { |s| { name: s.name, count: aggregated.count { |e| e.source == s.name } }.to_h }.to_h,
-          events: aggregated.map { |e| e.to_hash },
+          sources: active_scrapers.to_h do |scraper|
+            [scraper.name, aggregated.count { |event| event.source == scraper.name }]
+          end,
+          events: aggregated.map(&:to_hash),
         }
         puts JSON.pretty_generate(output)
       else

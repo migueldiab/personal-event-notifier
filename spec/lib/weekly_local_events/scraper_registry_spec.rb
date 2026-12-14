@@ -149,19 +149,22 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
     context 'when config exposes neither sites nor enabled_scrapers' do
       let(:config) { double('config', logger: logger) }
 
-      it 'treats every registered scraper as active' do
-        expect(registry.active.map(&:name)).to contain_exactly('alpha', 'beta')
+      it 'falls back to DEFAULT_SCRAPERS' do
+        stub_const('WeeklyLocalEvents::ScraperRegistry::DEFAULT_SCRAPERS', %w[alpha])
+
+        expect(registry.active.map(&:name)).to eq(['alpha'])
       end
     end
 
     context 'when config is nil' do
       subject(:registry) { described_class.new(nil) }
 
-      it 'treats every registered scraper as active' do
+      it 'falls back to DEFAULT_SCRAPERS instead of every registered scraper' do
+        stub_const('WeeklyLocalEvents::ScraperRegistry::DEFAULT_SCRAPERS', %w[beta])
         registry.register('alpha', alpha_class)
         registry.register('beta', beta_class)
 
-        expect(registry.active.map(&:name)).to contain_exactly('alpha', 'beta')
+        expect(registry.active.map(&:name)).to eq(['beta'])
       end
     end
   end
@@ -271,6 +274,66 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
     it 'registers cedar_park exactly once with no duplicate names' do
       expect(registered_names.count('cedar_park')).to eq(1)
       expect(registered_names).to eq(registered_names.uniq)
+    end
+  end
+
+  describe 'Cedar Park RSS registration' do
+    it 'maps cedar_park_rss to the CedarParkRssScraper class' do
+      expect(described_class::KNOWN_SCRAPERS['cedar_park_rss'])
+        .to eq('WeeklyLocalEvents::Scrapers::CedarParkRssScraper')
+    end
+
+    it 'keeps the authoritative cedar_park source as the default and excludes the RSS duplicate' do
+      expect(described_class::DEFAULT_SCRAPERS).to include('cedar_park')
+      expect(described_class::DEFAULT_SCRAPERS).not_to include('cedar_park_rss')
+    end
+
+    it 'still registers cedar_park_rss and allows explicit lookup' do
+      real_registry = described_class.new(nil)
+
+      expect(real_registry.all.map(&:name)).to include('cedar_park_rss')
+      expect(real_registry.get('cedar_park_rss'))
+        .to be_a(WeeklyLocalEvents::Scrapers::CedarParkRssScraper)
+    end
+
+    it 'only activates cedar_park_rss when config explicitly lists it' do
+      default_config = double(
+        'config',
+        enabled_scrapers: WeeklyLocalEvents::Config::DEFAULTS[:sites],
+        logger: logger
+      )
+      opt_in_config = double('config', enabled_scrapers: %w[cedar_park_rss], logger: logger)
+
+      default_active = described_class.new(default_config).active.map(&:name)
+      opt_in_active = described_class.new(opt_in_config).active.map(&:name)
+
+      expect(default_active).to include('cedar_park')
+      expect(default_active).not_to include('cedar_park_rss')
+      expect(opt_in_active).to eq(['cedar_park_rss'])
+    end
+
+    it 'does not run the duplicate feed when running the configured sources' do
+      cedar_park = build(
+        :test_scraper_class,
+        scraper_name: 'cedar_park',
+        scraper_events: alpha_events,
+        scraper_url: alpha_url
+      )
+      cedar_park_rss = build(
+        :test_scraper_class,
+        scraper_name: 'cedar_park_rss',
+        scraper_events: beta_events,
+        scraper_url: beta_url
+      )
+      enabled_config = double('config', enabled_scrapers: %w[cedar_park], logger: logger)
+      active_registry = described_class.new(enabled_config)
+      active_registry.scraper_classes.clear
+      active_registry.register('cedar_park', cedar_park)
+      active_registry.register('cedar_park_rss', cedar_park_rss)
+
+      expect(active_registry.run_active).to eq(alpha_events)
+      expect(WebMock).to have_requested(:get, alpha_url)
+      expect(WebMock).not_to have_requested(:get, beta_url)
     end
   end
 

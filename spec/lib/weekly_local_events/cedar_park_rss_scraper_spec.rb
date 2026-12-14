@@ -115,13 +115,14 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CedarParkRssScraper do
   end
 
   describe 'registry integration' do
-    it 'is known to and enabled in the scraper registry' do
+    it 'is registered for explicit opt-in but excluded from the defaults' do
       registry = WeeklyLocalEvents::ScraperRegistry.new(config)
 
       expect(WeeklyLocalEvents::ScraperRegistry::KNOWN_SCRAPERS).to include(
         'cedar_park_rss' => 'WeeklyLocalEvents::Scrapers::CedarParkRssScraper'
       )
-      expect(WeeklyLocalEvents::ScraperRegistry::DEFAULT_SCRAPERS).to include('cedar_park_rss')
+      expect(WeeklyLocalEvents::ScraperRegistry::DEFAULT_SCRAPERS).not_to include('cedar_park_rss')
+      expect(WeeklyLocalEvents::ScraperRegistry::DEFAULT_SCRAPERS).to include('cedar_park')
       expect(registry.get('cedar_park_rss')).to be_a(described_class)
     end
   end
