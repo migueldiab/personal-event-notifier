@@ -223,10 +223,6 @@ Style/Documentation:
     - 'test/**/*'
     - 'lib/weekly_local_events.rb'
     - 'lib/weekly_local_events/eventbrite_api_client.rb'
-    - 'lib/weekly_local_events/notifications/dispatcher.rb'
-    - 'lib/weekly_local_events/pipeline/crawler_engine.rb'
-    - 'lib/weekly_local_events/pipeline/engine.rb'
-    - 'lib/weekly_local_events/pipeline/normalizer.rb'
     - 'lib/weekly_local_events/utils/date_helper.rb'
 
 # Offense count: 2
