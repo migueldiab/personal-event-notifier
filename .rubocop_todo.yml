@@ -25,7 +25,7 @@ Metrics/AbcSize:
     - 'lib/weekly_local_events/scrapers/eventbrite_scraper.rb'
     - 'lib/weekly_local_events/scrapers/paramount_austin_scraper.rb'
     - 'lib/weekly_local_events/venue.rb'
-    - 'spec/lib/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'
+    - 'spec/integration/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'
 
 Metrics/BlockLength:
   Exclude:
@@ -76,7 +76,7 @@ Metrics/CyclomaticComplexity:
     - 'lib/weekly_local_events/scrapers/eventbrite_scraper.rb'
     - 'lib/weekly_local_events/scrapers/paramount_austin_scraper.rb'
     - 'lib/weekly_local_events/venue.rb'
-    - 'spec/lib/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'
+    - 'spec/integration/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'
 
 Metrics/MethodLength:
   Exclude:
@@ -89,7 +89,7 @@ Metrics/MethodLength:
     - 'lib/weekly_local_events/scrapers/do512_scraper.rb'
     - 'lib/weekly_local_events/scrapers/eventbrite_austin_scraper.rb'
     - 'lib/weekly_local_events/scrapers/paramount_austin_scraper.rb'
-    - 'spec/lib/weekly_local_events/scrapers/stubbss_scraper_spec.rb'
+    - 'spec/integration/weekly_local_events/scrapers/stubbss_scraper_spec.rb'
 
 Metrics/ParameterLists:
   Exclude:
@@ -98,7 +98,7 @@ Metrics/ParameterLists:
     - 'lib/weekly_local_events/event.rb'
     - 'lib/weekly_local_events/eventbrite_api_client.rb'
     - 'lib/weekly_local_events/venue.rb'
-    - 'spec/lib/weekly_local_events/scrapers/cedar_park_scraper_spec.rb'
+    - 'spec/integration/weekly_local_events/scrapers/cedar_park_scraper_spec.rb'
 
 Metrics/PerceivedComplexity:
   Exclude:
@@ -119,4 +119,4 @@ Metrics/PerceivedComplexity:
     - 'lib/weekly_local_events/scrapers/eventbrite_scraper.rb'
     - 'lib/weekly_local_events/scrapers/paramount_austin_scraper.rb'
     - 'lib/weekly_local_events/venue.rb'
-    - 'spec/lib/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'
+    - 'spec/integration/weekly_local_events/scrapers/eventbrite_scraper_spec.rb'

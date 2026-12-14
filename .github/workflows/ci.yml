@@ -1,0 +1,123 @@
+# CI for the split test suite (see docs/TESTING.md).
+#
+# No Gemfile.lock is committed (it is gitignored), and .bundle/config
+# (BUNDLE_PATH: vendor/bundle) is gitignored too, so CI does not depend on a
+# local vendor/ checkout: ruby/setup-ruby's bundler cache resolves the Gemfile
+# into its own cache on a cold run. Tests never hit the live network
+# (WebMock + VCR record: :none), so no secrets are needed.
+
+name: CI
+
+# Quoted so YAML 1.1 parsers do not read the trigger key as boolean `true`.
+"on":
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    # Weekly full run (Mondays 06:00 UTC) so cassette/contract drift and
+    # slow creep surface even when no PR is open. Cheap: the whole suite
+    # takes ~12s locally, so the headroom is in cold caches, not test time.
+    - cron: '0 6 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Run RuboCop
+        run: bundle exec rake lint
+
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Run unit specs
+        run: bundle exec rake test:unit
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Run integration specs
+        run: bundle exec rake test:integration
+
+  contract:
+    name: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Run contract specs
+        run: bundle exec rake test:contract
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Run end-to-end (subprocess) specs
+        run: bundle exec rake test:e2e
+
+  # Single aggregate status check that branch protection can require, so
+  # merges gate on all five jobs above instead of five separate checks.
+  # Runs even when a prerequisite failed (but not when the workflow is
+  # cancelled) and fails itself if any prerequisite did not succeed.
+  ci-success:
+    name: ci-success
+    needs: [lint, unit, integration, contract, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fail if any required job did not succeed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: |
+          echo "One or more required jobs did not succeed:"
+          echo '${{ toJSON(needs) }}'
+          exit 1
+      - name: Report success
+        if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: echo "All CI jobs passed."

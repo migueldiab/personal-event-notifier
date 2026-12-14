@@ -358,18 +358,33 @@ bin/weekly_local_events --dry-run --json --days 14
 ### Rake Tasks
 
 ```bash
-rake test      # Run all specs with documentation format
-rake lint      # Run RuboCop
-rake format    # Auto-fix RuboCop offenses (safe correctors only: rubocop -a)
-rake           # Default: runs tests
+rake test:unit         # Run unit specs (spec/unit)
+rake test:integration  # Run integration specs (spec/integration)
+rake test:contract     # Run contract specs (spec/contract; VCR replay, never live)
+rake test:e2e          # Run end-to-end subprocess specs (spec/e2e)
+rake test              # Run unit + integration + contract specs (progress format)
+rake test:all          # Run every spec, including subprocess e2e specs
+rake lint              # Run RuboCop
+rake format            # Auto-fix RuboCop offenses (safe correctors only: rubocop -a)
+rake                   # Default: runs tests (rake test)
 ```
 
 ## Development
 
 ### Run Tests
 
+The suite is split into four layers — unit, integration, contract, and e2e —
+each with its own rake task. See [`docs/TESTING.md`](docs/TESTING.md) for how
+to run each split, where a new spec belongs, and the rules that keep the
+suite network-free and fast.
+
 ```bash
-rake test
+rake test:unit         # spec/unit        (~1-3s)
+rake test:integration  # spec/integration (~7s)
+rake test:contract     # spec/contract    (~1s; VCR replay, record: :none)
+rake test:e2e          # spec/e2e         (~5s; subprocess, network-free)
+rake test              # unit + integration + contract (default)
+rake test:all          # every spec, including e2e (~12s)
 ```
 
 ### Run Linter
