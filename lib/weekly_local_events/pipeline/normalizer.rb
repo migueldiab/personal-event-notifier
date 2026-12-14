@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "digest"
+require 'digest'
 
 module WeeklyLocalEvents
   module Pipeline
@@ -19,9 +19,9 @@ module WeeklyLocalEvents
           date: parse_date(raw_event[:date]),
           location: normalize_location(raw_event[:location]),
           source: raw_event[:source],
-          description: raw_event[:description] || "",
-          url: raw_event[:url] || "",
-          broadcast_info: raw_event[:broadcast_info] || ""
+          description: raw_event[:description] || '',
+          url: raw_event[:url] || '',
+          broadcast_info: raw_event[:broadcast_info] || ''
         )
       end
 
@@ -43,6 +43,7 @@ module WeeklyLocalEvents
 
       def parse_date(date_str)
         return nil unless date_str
+
         # Placeholder: implement proper date parsing
         date_str
       end

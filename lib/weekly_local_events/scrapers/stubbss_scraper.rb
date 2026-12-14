@@ -46,14 +46,14 @@ module WeeklyLocalEvents
       DEFAULT_USER_AGENT = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)".freeze
       DEFAULT_RATE_LIMIT_DELAY = 2.0
       DEFAULT_MAX_PAGES = 50
-      DEFAULT_VENUE_NAME = "Stubb's Bar-B-Q".freeze
+      DEFAULT_VENUE_NAME = "Stubb's Bar-B-Q"
 
       # The real page uses one div.tw-section per event. Generic leaf nodes
       # such as tw-event-date must never be treated as cards, so the broad
       # div[class*='event'] catch-all has been removed.
       CARD_SELECTORS = [
         'div.tw-plugin-upcoming-event-list div.tw-section',
-        'div.event-card, div.event-item, div.event-entry, div.event-listing'
+        'div.event-card, div.event-item, div.event-entry, div.event-listing',
       ].freeze
 
       TITLE_SELECTORS = [
@@ -63,7 +63,7 @@ module WeeklyLocalEvents
         'h3',
         'a.event-title',
         "a[class*='event-title']",
-        "a[class*='title']"
+        "a[class*='title']",
       ].freeze
 
       DATE_SELECTORS = [
@@ -71,7 +71,7 @@ module WeeklyLocalEvents
         "span[class*='date']",
         '.event-date',
         'time[datetime]',
-        'time'
+        'time',
       ].freeze
 
       TIME_SELECTORS = [
@@ -79,19 +79,19 @@ module WeeklyLocalEvents
         "span[class*='time']",
         '.event-time',
         'time[datetime]',
-        'time'
+        'time',
       ].freeze
 
       VENUE_SELECTORS = ['div.tw-venue-details', 'span.venue'].freeze
       PRICE_SELECTORS = ['span.tw-price', 'span.price'].freeze
-      DETAIL_LINK_SELECTOR = 'div.tw-name a[href]'.freeze
-      TICKET_LINK_SELECTOR = 'a.tw-buy-tix-btn[href]'.freeze
-      AGE_SELECTOR = 'div.tw-age-restriction'.freeze
+      DETAIL_LINK_SELECTOR = 'div.tw-name a[href]'
+      TICKET_LINK_SELECTOR = 'a.tw-buy-tix-btn[href]'
+      AGE_SELECTOR = 'div.tw-age-restriction'
       DESCRIPTION_SELECTORS = [
         'p.description',
         'div.description',
         'span.description',
-        "[class*='description']"
+        "[class*='description']",
       ].freeze
 
       NEXT_PAGE_SELECTORS = [
@@ -99,7 +99,7 @@ module WeeklyLocalEvents
         "a[rel='next'][href]",
         'a.next[href]',
         "a[class*='next'][href]",
-        "a[class*='pagination'][href]"
+        "a[class*='pagination'][href]",
       ].freeze
 
       GENERIC_LINK_TEXT = /\A(?:get\s*tickets?|buy\s*tickets?|tickets?|more\s*info|details?|read\s*more|rsvp)\b/i
@@ -426,7 +426,7 @@ module WeeklyLocalEvents
         return nil if href.start_with?('#', 'javascript:', 'mailto:')
         return href if href.start_with?('http://', 'https://')
 
-        "#{BASE_URL}#{'/' unless href.start_with?('/')}#{href}"
+        "#{BASE_URL}#{"/" unless href.start_with?("/")}#{href}"
       end
 
       # Find the URL of the next page, if one is advertised.

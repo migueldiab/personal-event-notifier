@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "spec_helper"
-require "webmock/rspec"
-require "weekly_local_events/scrapers/paramount_austin_scraper"
+require 'spec_helper'
+require 'webmock/rspec'
+require 'weekly_local_events/scrapers/paramount_austin_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
   subject(:scraper) { described_class.new(config) }
@@ -10,8 +10,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
   let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
-    { name: "paramount_austin", base_url: "https://tickets.austintheatre.org",
-      date_range: date_range, user_agent: "TestBot/1.0" }
+    { name: 'paramount_austin', base_url: 'https://tickets.austintheatre.org',
+      date_range: date_range, user_agent: 'TestBot/1.0' }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -194,86 +194,86 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
     HTML
   end
 
-  describe "#initialize" do
-    it "sets the name to paramount_austin" do
-      expect(scraper.name).to eq("paramount_austin")
+  describe '#initialize' do
+    it 'sets the name to paramount_austin' do
+      expect(scraper.name).to eq('paramount_austin')
     end
 
-    it "sets the base_url to the ticketing site" do
-      expect(scraper.base_url).to eq("https://tickets.austintheatre.org")
+    it 'sets the base_url to the ticketing site' do
+      expect(scraper.base_url).to eq('https://tickets.austintheatre.org')
     end
 
-    it "sets a proper user agent" do
-      expect(scraper.user_agent).to include("WeeklyLocalEvents")
+    it 'sets a proper user agent' do
+      expect(scraper.user_agent).to include('WeeklyLocalEvents')
     end
 
-    it "inherits from BaseScraper" do
+    it 'inherits from BaseScraper' do
       expect(scraper).to be_a(WeeklyLocalEvents::BaseScraper)
     end
   end
 
-  describe "#parse_response" do
-    it "parses event listings from HTML" do
+  describe '#parse_response' do
+    it 'parses event listings from HTML' do
       events = scraper.parse_response(sample_html)
       expect(events).to be_an(Array)
       expect(events.size).to eq(3)
     end
 
-    it "extracts title from event listings" do
+    it 'extracts title from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].title).to eq("Black Friday Texas Showdown")
-      expect(events[1].title).to eq("Nacho Redondo")
-      expect(events[2].title).to eq("Elf Pub Run")
+      expect(events[0].title).to eq('Black Friday Texas Showdown')
+      expect(events[1].title).to eq('Nacho Redondo')
+      expect(events[2].title).to eq('Elf Pub Run')
     end
 
-    it "extracts date from event listings" do
+    it 'extracts date from event listings' do
       events = scraper.parse_response(sample_html)
       expect(events[0].date).to eq(Date.new(2026, 11, 27))
       expect(events[1].date).to eq(Date.new(2026, 11, 29))
       expect(events[2].date).to eq(Date.new(2026, 12, 1))
     end
 
-    it "extracts time from event listings" do
+    it 'extracts time from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].time).to eq("18:30")
-      expect(events[1].time).to eq("18:00")
-      expect(events[2].time).to eq("20:00")
+      expect(events[0].time).to eq('18:30')
+      expect(events[1].time).to eq('18:00')
+      expect(events[2].time).to eq('20:00')
     end
 
-    it "extracts venue from event listings" do
+    it 'extracts venue from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].venue.name).to eq("Paramount Theatre (Austin, TX)")
+      expect(events[0].venue.name).to eq('Paramount Theatre (Austin, TX)')
     end
 
-    it "extracts URL from event listings (ticket URL format)" do
+    it 'extracts URL from event listings (ticket URL format)' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].url).to eq("https://tickets.austintheatre.org/14376/14377")
-      expect(events[1].url).to eq("https://tickets.austintheatre.org/14096/14097")
-      expect(events[2].url).to eq("https://tickets.austintheatre.org/14200/14201")
+      expect(events[0].url).to eq('https://tickets.austintheatre.org/14376/14377')
+      expect(events[1].url).to eq('https://tickets.austintheatre.org/14096/14097')
+      expect(events[2].url).to eq('https://tickets.austintheatre.org/14200/14201')
     end
 
-    it "sets source to paramount_austin" do
+    it 'sets source to paramount_austin' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].source).to eq("paramount_austin")
+      expect(events[0].source).to eq('paramount_austin')
     end
 
-    it "handles multiple performances for the same event" do
+    it 'handles multiple performances for the same event' do
       events = scraper.parse_response(sample_html_with_multiple_performances)
       expect(events.size).to eq(2)
       expect(events[0].date).to eq(Date.new(2026, 12, 3))
       expect(events[1].date).to eq(Date.new(2026, 12, 4))
-      expect(events[0].url).to eq("https://tickets.austintheatre.org/14300/14301")
-      expect(events[1].url).to eq("https://tickets.austintheatre.org/14300/14302")
+      expect(events[0].url).to eq('https://tickets.austintheatre.org/14300/14301')
+      expect(events[1].url).to eq('https://tickets.austintheatre.org/14300/14302')
     end
 
-    it "handles events without images" do
+    it 'handles events without images' do
       events = scraper.parse_response(sample_html_no_image)
       expect(events.size).to eq(1)
-      expect(events[0].title).to eq("Midnight Show")
+      expect(events[0].title).to eq('Midnight Show')
       expect(events[0].date).to eq(Date.new(2026, 12, 9))
     end
 
-    it "handles missing time gracefully" do
+    it 'handles missing time gracefully' do
       html_no_time = <<~HTML
         <ul class="list-unstyled">
           <li class="tn-prod-list-item">
@@ -300,22 +300,22 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
       HTML
       events = scraper.parse_response(html_no_time)
       expect(events.size).to eq(1)
-      expect(events[0].title).to eq("No Time Event")
+      expect(events[0].title).to eq('No Time Event')
       expect(events[0].date).to eq(Date.new(2026, 12, 25))
-      expect(events[0].time).to eq("")
+      expect(events[0].time).to eq('')
     end
 
-    it "returns empty array for empty HTML" do
-      events = scraper.parse_response("<html><body></body></html>")
+    it 'returns empty array for empty HTML' do
+      events = scraper.parse_response('<html><body></body></html>')
       expect(events).to be_empty
     end
 
-    it "returns empty array for nil input" do
+    it 'returns empty array for nil input' do
       events = scraper.parse_response(nil)
       expect(events).to be_empty
     end
 
-    it "skips events without a title" do
+    it 'skips events without a title' do
       html_no_title = <<~HTML
         <ul class="list-unstyled">
           <li class="tn-prod-list-item">
@@ -334,18 +334,18 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
     end
   end
 
-  describe "#events" do
-    it "returns an array of Event objects" do
-      stub_request(:get, "https://tickets.austintheatre.org/events")
-        .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+  describe '#events' do
+    it 'returns an array of Event objects' do
+      stub_request(:get, 'https://tickets.austintheatre.org/events')
+        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
 
-    it "handles network failures gracefully" do
-      stub_request(:get, "https://tickets.austintheatre.org/events")
+    it 'handles network failures gracefully' do
+      stub_request(:get, 'https://tickets.austintheatre.org/events')
         .to_raise(Errno::ECONNREFUSED)
 
       events = scraper_with_range.events
@@ -353,8 +353,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 404 gracefully" do
-      stub_request(:get, "https://tickets.austintheatre.org/events")
+    it 'handles HTTP 404 gracefully' do
+      stub_request(:get, 'https://tickets.austintheatre.org/events')
         .to_return(status: 404)
 
       events = scraper_with_range.events
@@ -362,8 +362,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 429 (rate limit) gracefully" do
-      stub_request(:get, "https://tickets.austintheatre.org/events")
+    it 'handles HTTP 429 (rate limit) gracefully' do
+      stub_request(:get, 'https://tickets.austintheatre.org/events')
         .to_return(status: 429)
 
       events = scraper_with_range.events
@@ -371,8 +371,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 500 gracefully" do
-      stub_request(:get, "https://tickets.austintheatre.org/events")
+    it 'handles HTTP 500 gracefully' do
+      stub_request(:get, 'https://tickets.austintheatre.org/events')
         .to_return(status: 500)
 
       events = scraper_with_range.events
@@ -381,23 +381,23 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
     end
   end
 
-  describe "#extract_product_id" do
-    it "extracts product ID from full ticket URL" do
-      href = "https://tickets.austintheatre.org/14376/14377"
-      expect(scraper.send(:extract_product_id, href)).to eq("14376")
+  describe '#extract_product_id' do
+    it 'extracts product ID from full ticket URL' do
+      href = 'https://tickets.austintheatre.org/14376/14377'
+      expect(scraper.send(:extract_product_id, href)).to eq('14376')
     end
 
-    it "extracts product ID from event URL" do
-      href = "https://tickets.austintheatre.org/14096"
-      expect(scraper.send(:extract_product_id, href)).to eq("14096")
+    it 'extracts product ID from event URL' do
+      href = 'https://tickets.austintheatre.org/14096'
+      expect(scraper.send(:extract_product_id, href)).to eq('14096')
     end
 
-    it "returns nil for nil input" do
+    it 'returns nil for nil input' do
       expect(scraper.send(:extract_product_id, nil)).to be_nil
     end
 
-    it "returns nil for invalid URL" do
-      href = "https://example.com/14376"
+    it 'returns nil for invalid URL' do
+      href = 'https://example.com/14376'
       expect(scraper.send(:extract_product_id, href)).to be_nil
     end
   end

@@ -32,26 +32,26 @@ module WeeklyLocalEvents
     # the digest without an explicit opt-in. Maps the source name to the
     # config predicate that gates registration.
     OPT_IN_SCRAPERS = {
-      "cedar_park_calendar" => :enable_cedar_park_calendar?,
+      'cedar_park_calendar' => :enable_cedar_park_calendar?
     }.freeze
 
     # Map of scraper names to their class constants.
     KNOWN_SCRAPERS = {
-      "austin_chronicle"           => "WeeklyLocalEvents::Scrapers::AustinChronicleScraper",
-      "austin_chronicle_rss"       => "WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper",
-      "austin_chronicle_combined"  => "WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper",
-      "do512"                      => "WeeklyLocalEvents::Scrapers::Do512Scraper",
-      "community_impact"     => "WeeklyLocalEvents::Scrapers::CommunityImpactScraper",
-      "eventbrite_austin"    => "WeeklyLocalEvents::Scrapers::EventbriteAustinScraper",
-      "acl_live"             => "WeeklyLocalEvents::Scrapers::ACLLiveScraper",
-      "stubbss"              => "WeeklyLocalEvents::Scrapers::StubbssScraper",
-      "paramount_austin"     => "WeeklyLocalEvents::Scrapers::ParamountAustinScraper",
-      "visit_cedar_park"     => "WeeklyLocalEvents::Scrapers::VisitCedarParkScraper",
-      "cedar_park_rss"       => "WeeklyLocalEvents::Scrapers::CedarParkRssScraper",
-      "cedar_park"           => "WeeklyLocalEvents::Scrapers::CedarParkScraper",
+      'austin_chronicle' => 'WeeklyLocalEvents::Scrapers::AustinChronicleScraper',
+      'austin_chronicle_rss' => 'WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper',
+      'austin_chronicle_combined' => 'WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper',
+      'do512' => 'WeeklyLocalEvents::Scrapers::Do512Scraper',
+      'community_impact' => 'WeeklyLocalEvents::Scrapers::CommunityImpactScraper',
+      'eventbrite_austin' => 'WeeklyLocalEvents::Scrapers::EventbriteAustinScraper',
+      'acl_live' => 'WeeklyLocalEvents::Scrapers::ACLLiveScraper',
+      'stubbss' => 'WeeklyLocalEvents::Scrapers::StubbssScraper',
+      'paramount_austin' => 'WeeklyLocalEvents::Scrapers::ParamountAustinScraper',
+      'visit_cedar_park' => 'WeeklyLocalEvents::Scrapers::VisitCedarParkScraper',
+      'cedar_park_rss' => 'WeeklyLocalEvents::Scrapers::CedarParkRssScraper',
+      'cedar_park' => 'WeeklyLocalEvents::Scrapers::CedarParkScraper',
       # Archived Wayback snapshot only — opt-in, never a live source:
       # the live calendar/API host is Cloudflare-blocked.
-      "cedar_park_calendar"  => "WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper",
+      'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper'
     }.freeze
 
     def initialize(config = nil)
@@ -112,7 +112,7 @@ module WeeklyLocalEvents
     #
     # @return [Array<BaseScraper>]
     def all
-      @scraper_classes.map do |name, klass|
+      @scraper_classes.map do |_name, klass|
         klass.new(@config)
       end
     end

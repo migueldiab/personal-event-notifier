@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
-require "weekly_local_events/scrapers/austin_chronicle_rss_scraper"
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
+require 'weekly_local_events/scrapers/austin_chronicle_rss_scraper'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -21,8 +21,8 @@ module WeeklyLocalEvents
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "austin_chronicle_combined"
-        cfg[:base_url] = "https://www.austinchronicle.com"
+        cfg[:name] = 'austin_chronicle_combined'
+        cfg[:base_url] = 'https://www.austinchronicle.com'
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         super(cfg)
       end
@@ -31,7 +31,7 @@ module WeeklyLocalEvents
       #
       # @return [Array<Event>]
       def scrape
-        log_info "Trying HTML scraper for Austin Chronicle..."
+        log_info 'Trying HTML scraper for Austin Chronicle...'
         events = scrape_html
 
         if events.any?
@@ -39,7 +39,7 @@ module WeeklyLocalEvents
           return events
         end
 
-        log_warn "HTML scraper returned no events. Falling back to RSS..."
+        log_warn 'HTML scraper returned no events. Falling back to RSS...'
         scrape_rss
       end
 
@@ -49,7 +49,7 @@ module WeeklyLocalEvents
       #
       # @return [Array<Event>]
       def scrape_html
-        require "weekly_local_events/scrapers/austin_chronicle_scraper"
+        require 'weekly_local_events/scrapers/austin_chronicle_scraper'
         html_scraper = Scrapers::AustinChronicleScraper.new(@config)
         result = html_scraper.scrape
         puts "[COMBINED DEBUG] HTML scraper returned #{result.size} events: #{result.map(&:title).inspect}"

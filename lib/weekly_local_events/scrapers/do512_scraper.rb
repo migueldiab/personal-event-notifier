@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
-require "json"
-require "date"
-require "time"
-require "net/http"
-require "uri"
-require "securerandom"
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
+require 'json'
+require 'date'
+require 'time'
+require 'net/http'
+require 'uri'
+require 'securerandom'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -49,33 +49,33 @@ module WeeklyLocalEvents
     #   events = scraper.events
     #   scraper.export_jsonl("data/do512_raw.jsonl")
     class Do512Scraper < BaseScraper
-      BASE_URL = "https://www.do512.com".freeze
-      EVENTS_PATH = "/events".freeze
+      BASE_URL = 'https://www.do512.com'
+      EVENTS_PATH = '/events'
 
       # DoStuff Media class prefixes
-      CARD_SELECTOR = "div.ds-listing.event-card".freeze
-      TITLE_SELECTOR = "a.ds-listing-event-title".freeze
-      TITLE_TEXT_SELECTOR = "span.ds-listing-event-title-text".freeze
-      DATE_DISPLAY_SELECTOR = "div.ds-event-time.dtstart".freeze
-      DATE_ISO_SELECTOR = 'meta[itemprop="startDate"]'.freeze
-      VENUE_SELECTOR = "div.ds-venue-name a".freeze
-      VENUE_NAME_SELECTOR = 'span[itemprop="name"]'.freeze
-      TICKET_SELECTOR = "div.ds-btn-container-buy-tix a.ds-btn.ds-buy-tix".freeze
-      TICKET_URL_META_SELECTOR = 'meta[itemprop="url"]'.freeze
-      FREE_BANNER_SELECTOR = "li.ds-listing-soldout span".freeze
-      CATEGORY_CLASS_SELECTOR = /ds-event-category-(\S+)/.freeze
-      BYLINE_SELECTOR = "span.ds-byline".freeze
-      SELLER_SELECTOR = "a.ds-listing-seller".freeze
+      CARD_SELECTOR = 'div.ds-listing.event-card'
+      TITLE_SELECTOR = 'a.ds-listing-event-title'
+      TITLE_TEXT_SELECTOR = 'span.ds-listing-event-title-text'
+      DATE_DISPLAY_SELECTOR = 'div.ds-event-time.dtstart'
+      DATE_ISO_SELECTOR = 'meta[itemprop="startDate"]'
+      VENUE_SELECTOR = 'div.ds-venue-name a'
+      VENUE_NAME_SELECTOR = 'span[itemprop="name"]'
+      TICKET_SELECTOR = 'div.ds-btn-container-buy-tix a.ds-btn.ds-buy-tix'
+      TICKET_URL_META_SELECTOR = 'meta[itemprop="url"]'
+      FREE_BANNER_SELECTOR = 'li.ds-listing-soldout span'
+      CATEGORY_CLASS_SELECTOR = /ds-event-category-(\S+)/
+      BYLINE_SELECTOR = 'span.ds-byline'
+      SELLER_SELECTOR = 'a.ds-listing-seller'
 
       # Random User-Agent pool for anti-bot evasion
       USER_AGENTS = [
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
-        "Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+        'Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)",
       ].freeze
 
@@ -86,7 +86,7 @@ module WeeklyLocalEvents
       # @option config [Integer] :max_pages Max pages to attempt (default: 10)
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "do512"
+        cfg[:name] = 'do512'
         cfg[:base_url] = BASE_URL
         cfg[:rate_limit_delay] = cfg[:rate_limit_delay] || cfg[:request_delay] || 6.0
         cfg[:max_retries] = cfg[:max_retries] || 3
@@ -129,6 +129,7 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def parse_response(html)
         return [] if html.nil?
+
         doc = html.is_a?(String) ? parse_html(html) : html
         events_from_doc(doc)
       end
@@ -143,9 +144,9 @@ module WeeklyLocalEvents
       def export_jsonl(path)
         events_to_export = @events.any? ? @events : events
         dir = File.dirname(path)
-        FileUtils.mkdir_p(dir) if dir != "." && !File.exist?(dir)
+        FileUtils.mkdir_p(dir) if dir != '.' && !File.exist?(dir)
 
-        File.open(path, "w") do |f|
+        File.open(path, 'w') do |f|
           events_to_export.each do |event|
             # JSONL requires exactly one JSON object per line.
             f.puts(event.to_jsonl)
@@ -185,32 +186,32 @@ module WeeklyLocalEvents
       # @param extra_headers [Hash] additional request headers
       # @return [Net::HTTPResponse]
       def perform_request(uri, extra_headers = {})
-        require "net/http"
+        require 'net/http'
 
         # Rotate User-Agent for anti-bot evasion
         @last_user_agent = random_user_agent
 
         request = Net::HTTP::Get.new(uri)
-        request["User-Agent"] = @last_user_agent
-        request["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-        request["Accept-Language"] = "en-US,en;q=0.9"
-        request["Accept-Encoding"] = "gzip, deflate"
-        request["Connection"] = "keep-alive"
-        request["Upgrade-Insecure-Requests"] = "1"
+        request['User-Agent'] = @last_user_agent
+        request['Accept'] = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        request['Accept-Language'] = 'en-US,en;q=0.9'
+        request['Accept-Encoding'] = 'gzip, deflate'
+        request['Connection'] = 'keep-alive'
+        request['Upgrade-Insecure-Requests'] = '1'
         extra_headers.each { |key, value| request[key] = value.to_s }
 
         # Set cookies from config
         unless cookies.empty?
-          cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join("; ")
-          request["Cookie"] = cookie_str
+          cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join('; ')
+          request['Cookie'] = cookie_str
         end
 
         Net::HTTP.start(
           uri.hostname,
           uri.port,
-          use_ssl: uri.scheme == "https",
+          use_ssl: uri.scheme == 'https',
           read_timeout: config.request_timeout,
-          open_timeout: config.request_timeout,
+          open_timeout: config.request_timeout
         ) do |http|
           http.request(request)
         end
@@ -232,10 +233,10 @@ module WeeklyLocalEvents
               return parse_html(response.body)
             when Net::HTTPForbidden
               log_warn "HTTP 403 for #{url} (attempt #{attempt + 1}/#{@max_retries})"
-              last_error = "HTTP 403"
+              last_error = 'HTTP 403'
             when Net::HTTPTooManyRequests
               log_warn "HTTP 429 for #{url} (attempt #{attempt + 1}/#{@max_retries})"
-              last_error = "HTTP 429"
+              last_error = 'HTTP 429'
             when Net::HTTPNotFound
               return nil # No more events on this page
             else
@@ -251,11 +252,11 @@ module WeeklyLocalEvents
           end
 
           # Exponential backoff with jitter for retries
-          if attempt < @max_retries - 1
-            backoff = (2**attempt) * rate_limit_delay
-            jitter = rand(0.5..1.5)
-            sleep(backoff * jitter)
-          end
+          next unless attempt < @max_retries - 1
+
+          backoff = (2**attempt) * rate_limit_delay
+          jitter = rand(0.5..1.5)
+          sleep(backoff * jitter)
         end
 
         log_error "Failed to fetch #{url} after #{@max_retries} attempts: #{last_error}"
@@ -304,7 +305,7 @@ module WeeklyLocalEvents
         buy_url = extract_buy_url(node)
         description = extract_description(node)
 
-        price = is_free ? "Free" : extract_price(node)
+        price = is_free ? 'Free' : extract_price(node)
         price_cents = price ? normalize_price(price) : nil
 
         # Build URL from data-permalink or the title anchor
@@ -325,8 +326,8 @@ module WeeklyLocalEvents
           price: price,
           price_cents: price_cents,
           url: url,
-          source: "do512",
-          description: description,
+          source: 'do512',
+          description: description
         }
 
         Event.from_hash(event_hash)
@@ -345,7 +346,7 @@ module WeeklyLocalEvents
         title_el = node.at_css(TITLE_SELECTOR)
         return title_el.text.strip if title_el
 
-        ""
+        ''
       end
 
       # Extract the event date from a node.
@@ -355,12 +356,13 @@ module WeeklyLocalEvents
       def extract_date(node)
         # Try meta itemprop="startDate"
         meta_el = node.at_css(DATE_ISO_SELECTOR)
-        return normalize_date(meta_el["datetime"]) if meta_el
+        return normalize_date(meta_el['datetime']) if meta_el
 
         # Try the URL path: /events/YYYY/MM/DD/...
-        permalink = node["data-permalink"]
+        permalink = node['data-permalink']
         if permalink && permalink =~ %r{/events/(\d{4})/(\d{2})/(\d{2})/}
-          return Date.new($1.to_i, $2.to_i, $3.to_i)
+          return Date.new(::Regexp.last_match(1).to_i, ::Regexp.last_match(2).to_i,
+                          ::Regexp.last_match(3).to_i)
         end
 
         nil
@@ -374,7 +376,7 @@ module WeeklyLocalEvents
         time_el = node.at_css(DATE_DISPLAY_SELECTOR)
         return nil unless time_el
 
-        text = time_el.text.strip.gsub(/\s*\(doors\)\s*/i, "").strip
+        text = time_el.text.strip.gsub(/\s*\(doors\)\s*/i, '').strip
         return normalize_time(text) if text.length > 0
 
         nil
@@ -414,10 +416,10 @@ module WeeklyLocalEvents
         venue_el = node.at_css("div.ds-venue-name span[itemprop='name']")
         return venue_el.text.strip if venue_el
 
-        venue_el = node.at_css("div.ds-venue-name a")
+        venue_el = node.at_css('div.ds-venue-name a')
         return venue_el.text.strip if venue_el
 
-        ""
+        ''
       end
 
       # Extract artists from a node.
@@ -441,7 +443,7 @@ module WeeklyLocalEvents
           artists << text if text.length > 2
         end
 
-        return artists.empty? ? nil : artists
+        artists.empty? ? nil : artists
       end
 
       # Extract the category from a node.
@@ -450,7 +452,7 @@ module WeeklyLocalEvents
       # @return [String, nil]
       def extract_category(node)
         # Category is embedded in the class: ds-event-category-{slug}
-        classes = node["class"]
+        classes = node['class']
         return nil unless classes
 
         match = classes.match(CATEGORY_CLASS_SELECTOR)
@@ -458,7 +460,7 @@ module WeeklyLocalEvents
 
         # Convert slug to readable format: "variety-other" -> "Variety: Other"
         slug = match[1]
-        slug.tr("-", " ").split.map(&:capitalize).join(": ")
+        slug.tr('-', ' ').split.map(&:capitalize).join(': ')
       end
 
       # Extract is_free indicator from a node.
@@ -470,11 +472,11 @@ module WeeklyLocalEvents
         free_el = node.at_css(FREE_BANNER_SELECTOR)
         if free_el
           text = free_el.text.strip
-          return true if text.downcase == "free"
+          return true if text.downcase == 'free'
         end
 
         # Fallback: absence of ticket container means free
-        ticket_container = node.at_css("div.ds-btn-container-buy-tix")
+        ticket_container = node.at_css('div.ds-btn-container-buy-tix')
         return true if ticket_container.nil?
 
         false
@@ -486,16 +488,16 @@ module WeeklyLocalEvents
       # @return [Boolean]
       def extract_sold_out(node)
         # Check for sold-out banner
-        soldout_el = node.css(".ds-listing-soldout")
+        soldout_el = node.css('.ds-listing-soldout')
         return false if soldout_el.empty?
 
         # If it has a "Free" span, it's free (not sold out)
-        free_span = soldout_el.first.at_css("span")
-        return false if free_span && free_span.text.strip.downcase == "free"
+        free_span = soldout_el.first.at_css('span')
+        return false if free_span && free_span.text.strip.downcase == 'free'
 
         # Check for explicit sold-out indicators
-        soldout_text = soldout_el.map(&:text).join(" ").downcase
-        return true if soldout_text.include?("sold out") || soldout_text.include?("sold-out")
+        soldout_text = soldout_el.map(&:text).join(' ').downcase
+        return true if soldout_text.include?('sold out') || soldout_text.include?('sold-out')
 
         false
       end
@@ -508,14 +510,14 @@ module WeeklyLocalEvents
         # Try the ticket button
         ticket_el = node.at_css(TICKET_SELECTOR)
         if ticket_el
-          href = ticket_el["href"]
+          href = ticket_el['href']
           return resolve_link(href) if href
         end
 
         # Try the meta itemprop="url" within ticket container
         meta_el = node.at_css("div.ds-btn-container-buy-tix meta[itemprop='url']")
         if meta_el
-          content = meta_el["content"]
+          content = meta_el['content']
           return content if content
         end
 
@@ -531,11 +533,11 @@ module WeeklyLocalEvents
         free_el = node.at_css(FREE_BANNER_SELECTOR)
         if free_el
           text = free_el.text.strip
-          return "Free" if text.downcase == "free"
+          return 'Free' if text.downcase == 'free'
         end
 
         # Check if ticket container exists (means it's paid)
-        ticket_container = node.at_css("div.ds-btn-container-buy-tix")
+        ticket_container = node.at_css('div.ds-btn-container-buy-tix')
         return nil unless ticket_container
 
         # Try to extract price from ticket button text or meta
@@ -554,10 +556,10 @@ module WeeklyLocalEvents
       def extract_url(node)
         # Try the main event anchor
         link_el = node.at_css(TITLE_SELECTOR)
-        return resolve_link(link_el["href"]) if link_el
+        return resolve_link(link_el['href']) if link_el
 
         # Try data-permalink
-        permalink = node["data-permalink"]
+        permalink = node['data-permalink']
         return "#{BASE_URL}#{permalink}" if permalink
 
         nil
@@ -576,7 +578,7 @@ module WeeklyLocalEvents
           idx = all_text.index(time_text)
           if idx
             after_time = all_text[(idx + time_text.length)..-1]
-            desc = after_time.gsub(/\s+/, " ").strip
+            desc = after_time.gsub(/\s+/, ' ').strip
             return desc if desc.length > 5
           end
         end
@@ -596,9 +598,9 @@ module WeeklyLocalEvents
         return nil unless href
 
         href = href.strip
-        return nil if href.start_with?("#", "javascript:")
-        return href if href.start_with?("http://", "https://")
-        return "#{BASE_URL}#{href}" if href.start_with?("/")
+        return nil if href.start_with?('#', 'javascript:')
+        return href if href.start_with?('http://', 'https://')
+        return "#{BASE_URL}#{href}" if href.start_with?('/')
 
         nil
       end

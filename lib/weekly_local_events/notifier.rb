@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "net/http"
-require "uri"
-require "json"
-require "weekly_local_events/aggregator"
+require 'net/http'
+require 'uri'
+require 'json'
+require 'weekly_local_events/aggregator'
 
 module WeeklyLocalEvents
   # Telegram API response wrapper.
@@ -32,10 +32,11 @@ module WeeklyLocalEvents
 
     def to_s
       return "TelegramResponse(OK: message_id=#{message_id})" if success?
+
       if error
         "TelegramResponse(FAILED: #{error})"
       elsif api_error && api_error.is_a?(Hash)
-        "TelegramResponse(FAILED: #{api_error['description'] || api_error['error_code'] || 'API error'})"
+        "TelegramResponse(FAILED: #{api_error["description"] || api_error["error_code"] || "API error"})"
       else
         "TelegramResponse(FAILED: #{api_error})"
       end
@@ -62,13 +63,13 @@ module WeeklyLocalEvents
     MIN_SEND_INTERVAL = 30.0
 
     # Rate limit: Telegram allows ~20 messages per minute for groups.
-    MAX_MESSAGES_PER_MINUTE = 2 
+    MAX_MESSAGES_PER_MINUTE = 2
 
     attr_reader :config, :api_base, :last_send_at, :recent_message_count, :recent_message_times
 
     def initialize(config)
       @config = config
-      @api_base = config.telegram_bot_token ? "https://api.telegram.org/bot#{config.telegram_bot_token}" : "https://api.telegram.org/bot"
+      @api_base = config.telegram_bot_token ? "https://api.telegram.org/bot#{config.telegram_bot_token}" : 'https://api.telegram.org/bot'
       @last_send_at = nil
       @recent_message_count = 0
       @recent_message_times = []
@@ -81,7 +82,7 @@ module WeeklyLocalEvents
     # @param parse_mode [String, nil] "MarkdownV2", "HTML", or nil
     # @return [TelegramResponse]
     def send_message(message, parse_mode: nil)
-      return TelegramResponse.new(success: false, error: "No message provided") if message.to_s.strip.empty?
+      return TelegramResponse.new(success: false, error: 'No message provided') if message.to_s.strip.empty?
 
       truncated = truncate_message(message)
 
@@ -101,7 +102,7 @@ module WeeklyLocalEvents
     # @param events [Array<Event>]
     # @return [TelegramResponse]
     def send_events(events)
-      return TelegramResponse.new(success: false, error: "No events provided") if events.empty?
+      return TelegramResponse.new(success: false, error: 'No events provided') if events.empty?
 
       formatted = format_events(events)
       summary = format_summary_for_events(events)
@@ -117,41 +118,42 @@ module WeeklyLocalEvents
     # @param events [Array<Event>]
     # @return [String] formatted text
     def format_events(events)
-      return "No events found." if events.empty?
+      return 'No events found.' if events.empty?
 
-      lines = ["📅 *Weekly Austin Events*", "📆 *Next 7 days*", ""]
+      lines = ['📅 *Weekly Austin Events*', '📆 *Next 7 days*', '']
 
       grouped = events.group_by { |e| normalize_category(e.category) }
 
-      category_order = ["Music", "Comedy", "Festival", "Sports", "Art", "Food & Drink", "Market", "Education", "Theater", "Family", "Nightlife", "Outdoor", "Religious", "Politics", "Technology", "Other"]
+      category_order = ['Music', 'Comedy', 'Festival', 'Sports', 'Art', 'Food & Drink', 'Market', 'Education',
+                        'Theater', 'Family', 'Nightlife', 'Outdoor', 'Religious', 'Politics', 'Technology', 'Other']
 
       category_order.each do |cat|
         cat_events = grouped[cat]
         next unless cat_events
 
-        lines << "🎵 *#{cat}*" if cat == "Music"
-        lines << "🎭 *#{cat}* " if cat == "Comedy"
-        lines << "🎪 *#{cat}* " if cat == "Festival"
-        lines << "⚽ *#{cat}* " if cat == "Sports"
-        lines << "🎨 *#{cat}* " if cat == "Art"
-        lines << "🍽️ *#{cat}* " if cat == "Food & Drink"
-        lines << "🏪 *#{cat}* " if cat == "Market"
-        lines << "📚 *#{cat}* " if cat == "Education"
-        lines << "🎭 *#{cat}* " if cat == "Theater"
-        lines << "👨‍👩‍👧 *#{cat}* " if cat == "Family"
-        lines << "🌙 *#{cat}* " if cat == "Nightlife"
-        lines << "🌲 *#{cat}* " if cat == "Outdoor"
-        lines << "⛪ *#{cat}* " if cat == "Religious"
-        lines << "🗳️ *#{cat}* " if cat == "Politics"
-        lines << "💻 *#{cat}* " if cat == "Technology"
-        lines << "📋 *#{cat}* " if cat == "Other"
+        lines << "🎵 *#{cat}*" if cat == 'Music'
+        lines << "🎭 *#{cat}* " if cat == 'Comedy'
+        lines << "🎪 *#{cat}* " if cat == 'Festival'
+        lines << "⚽ *#{cat}* " if cat == 'Sports'
+        lines << "🎨 *#{cat}* " if cat == 'Art'
+        lines << "🍽️ *#{cat}* " if cat == 'Food & Drink'
+        lines << "🏪 *#{cat}* " if cat == 'Market'
+        lines << "📚 *#{cat}* " if cat == 'Education'
+        lines << "🎭 *#{cat}* " if cat == 'Theater'
+        lines << "👨‍👩‍👧 *#{cat}* " if cat == 'Family'
+        lines << "🌙 *#{cat}* " if cat == 'Nightlife'
+        lines << "🌲 *#{cat}* " if cat == 'Outdoor'
+        lines << "⛪ *#{cat}* " if cat == 'Religious'
+        lines << "🗳️ *#{cat}* " if cat == 'Politics'
+        lines << "💻 *#{cat}* " if cat == 'Technology'
+        lines << "📋 *#{cat}* " if cat == 'Other'
 
         cat_events.each do |event|
           price = event.price_range
-          price_str = price.empty? ? "Free" : price
-          lines << "- *#{event.title}* - #{event.venue&.name || 'Unknown'} - #{price_str}"
+          price_str = price.empty? ? 'Free' : price
+          lines << "- *#{event.title}* - #{event.venue&.name || "Unknown"} - #{price_str}"
         end
-        lines << ""
+        lines << ''
       end
 
       lines.join("\n")
@@ -162,34 +164,34 @@ module WeeklyLocalEvents
     # @param summary [Hash] keys: total, free_count, paid_count, categories, etc.
     # @return [String] formatted summary text
     def format_summary(summary)
-      return "No summary available." unless summary && summary.is_a?(Hash)
+      return 'No summary available.' unless summary && summary.is_a?(Hash)
 
-      total = summary[:total] || summary["total"] || 0
-      free_count = summary[:free_count] || summary["free_count"] || 0
-      paid_count = summary[:paid_count] || summary["paid_count"] || (total - free_count)
-      categories = summary[:categories] || summary["categories"] || []
-      sources = summary[:sources] || summary["sources"] || []
+      total = summary[:total] || summary['total'] || 0
+      free_count = summary[:free_count] || summary['free_count'] || 0
+      paid_count = summary[:paid_count] || summary['paid_count'] || (total - free_count)
+      categories = summary[:categories] || summary['categories'] || []
+      sources = summary[:sources] || summary['sources'] || []
 
-      lines = ["📊 *Summary*", ""]
+      lines = ['📊 *Summary*', '']
       lines << "- *Total events*: #{total}"
       lines << "- *Free events*: #{free_count}"
       lines << "- *Paid events*: #{paid_count}"
-      lines << ""
+      lines << ''
 
       unless categories.empty?
-        lines << "📂 *By Category*:"
+        lines << '📂 *By Category*:'
         categories.each do |cat, count|
           lines << "  - #{cat}: #{count}"
         end
-        lines << ""
+        lines << ''
       end
 
       unless sources.empty?
-        lines << "📡 *By Source*:"
+        lines << '📡 *By Source*:'
         sources.each do |src, count|
           lines << "  - #{src}: #{count}"
         end
-        lines << ""
+        lines << ''
       end
 
       lines.join("\n")
@@ -200,7 +202,7 @@ module WeeklyLocalEvents
     # @param events [Array<Event>]
     # @return [String] formatted summary text
     def format_summary_for_events(events)
-      return "📊 *Summary*: 0 events" if events.empty?
+      return '📊 *Summary*: 0 events' if events.empty?
 
       aggregator = Aggregator.new
       summary = aggregator.format_summary(events)
@@ -212,7 +214,7 @@ module WeeklyLocalEvents
     # @param text [String]
     # @return [TelegramResponse]
     def send_with_markdown(text)
-      send_message(text, parse_mode: "MarkdownV2")
+      send_message(text, parse_mode: 'MarkdownV2')
     end
 
     # Send a message with HTML parse mode.
@@ -220,7 +222,7 @@ module WeeklyLocalEvents
     # @param text [String]
     # @return [TelegramResponse]
     def send_with_html(text)
-      send_message(text, parse_mode: "HTML")
+      send_message(text, parse_mode: 'HTML')
     end
 
     # Check if the notifier is currently rate-limited.
@@ -244,22 +246,25 @@ module WeeklyLocalEvents
     # @param parse_mode [String, nil]
     # @return [TelegramResponse]
     def send_telegram_api(text, parse_mode: nil)
-      return TelegramResponse.new(success: false, error: "No bot token configured") unless config.telegram_bot_token && !config.telegram_bot_token.to_s.strip.empty?
+      unless config.telegram_bot_token && !config.telegram_bot_token.to_s.strip.empty?
+        return TelegramResponse.new(success: false,
+                                    error: 'No bot token configured')
+      end
 
       uri = URI("#{api_base}/sendMessage")
 
       params = {
         chat_id: config.notification_channel_id.to_s,
-        text: text,
+        text: text
       }
       params[:parse_mode] = parse_mode if parse_mode
 
-      request = Net::HTTP::Post.new(uri, "Content-Type" => "application/x-www-form-urlencoded")
+      request = Net::HTTP::Post.new(uri, 'Content-Type' => 'application/x-www-form-urlencoded')
       request.body = URI.encode_www_form(params)
 
       response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true,
-                                  read_timeout: config.request_timeout || 30,
-                                  open_timeout: config.request_timeout || 30) do |http|
+                                                         read_timeout: config.request_timeout || 30,
+                                                         open_timeout: config.request_timeout || 30) do |http|
         http.request(request)
       end
 
@@ -270,14 +275,14 @@ module WeeklyLocalEvents
       end
 
       if response.is_a?(Net::HTTPSuccess)
-        msg_id = body.dig("result", "message_id")
+        msg_id = body.dig('result', 'message_id')
         TelegramResponse.new(success: true, message_id: msg_id)
       else
-        error_msg = body["description"] || "Unknown Telegram API error"
+        error_msg = body['description'] || 'Unknown Telegram API error'
         TelegramResponse.new(success: false, error: error_msg, api_error: body)
       end
     rescue JSON::ParserError
-      TelegramResponse.new(success: false, error: "Failed to parse Telegram response")
+      TelegramResponse.new(success: false, error: 'Failed to parse Telegram response')
     rescue SocketError, Errno::ECONNREFUSED, Errno::ECONNRESET => e
       TelegramResponse.new(success: false, error: "Network error: #{e.message}")
     rescue StandardError => e
@@ -290,7 +295,7 @@ module WeeklyLocalEvents
     # @return [TelegramResponse, nil]
     def notify(events)
       return nil unless config.notifications_enabled?
-      return TelegramResponse.new(success: false, error: "No events to send") if events.empty?
+      return TelegramResponse.new(success: false, error: 'No events to send') if events.empty?
 
       send_events(events)
     end
@@ -314,9 +319,7 @@ module WeeklyLocalEvents
 
       # Try to break at a newline
       break_at = truncated.rindex("\n")
-      if break_at && break_at > available * 0.8
-        truncated = truncated[0..break_at]
-      end
+      truncated = truncated[0..break_at] if break_at && break_at > available * 0.8
 
       truncated + note
     end
@@ -326,42 +329,42 @@ module WeeklyLocalEvents
     # @param category [String, nil]
     # @return [String]
     def normalize_category(category)
-      return "Other" unless category && !category.to_s.strip.empty?
+      return 'Other' unless category && !category.to_s.strip.empty?
 
       cat = category.to_s.strip.downcase
       case cat
       when /concert|live music|show|performance|gig|band|musician|music/
-        "Music"
+        'Music'
       when /comedy|stand-up|improv|joke|humor/
-        "Comedy"
+        'Comedy'
       when /festival|fair|carnival|cultural/
-        "Festival"
+        'Festival'
       when /sport|game|match|tournament|athletic/
-        "Sports"
+        'Sports'
       when /food|culinary|dining|restaurant|tasting|cook|food & drink/
-        "Food & Drink"
+        'Food & Drink'
       when /market|bazaar|craft|vendor/
-        "Market"
+        'Market'
       when /conference|workshop|seminar|lecture|class|training|education/
-        "Education"
+        'Education'
       when /theater|play|drama|musical|broadway/
-        "Theater"
+        'Theater'
       when /family|kids|children|youth|teen/
-        "Family"
+        'Family'
       when /nightlife|club|bar|party|dance|dj|rave/
-        "Nightlife"
+        'Nightlife'
       when /outdoor|park|trail|hiking|nature|camping/
-        "Outdoor"
+        'Outdoor'
       when /religious|church|temple|mosque|spiritual/
-        "Religious"
+        'Religious'
       when /politics|protest|rally|election|debate/
-        "Politics"
+        'Politics'
       when /tech|startup|hackathon|developer|coding/
-        "Technology"
+        'Technology'
       when /art|exhibition|gallery|museum|painting|sculpture/
-        "Art"
+        'Art'
       else
-        "Other"
+        'Other'
       end
     end
 
@@ -376,9 +379,7 @@ module WeeklyLocalEvents
         raise StandardError, "Rate limit exceeded: #{MAX_MESSAGES_PER_MINUTE} messages per minute"
       end
 
-      if @last_send_at && (now - @last_send_at) < MIN_SEND_INTERVAL
-        sleep(MIN_SEND_INTERVAL - (now - @last_send_at))
-      end
+      sleep(MIN_SEND_INTERVAL - (now - @last_send_at)) if @last_send_at && (now - @last_send_at) < MIN_SEND_INTERVAL
 
       @last_send_at = Time.now
     end

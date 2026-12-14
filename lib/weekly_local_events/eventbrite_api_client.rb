@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/eventbrite_client"
-require "weekly_local_events/rate_limiter"
+require 'weekly_local_events/eventbrite_client'
+require 'weekly_local_events/rate_limiter'
 
 module WeeklyLocalEvents
   # Rate-limited, retrying wrapper around EventbriteClient for API v3 calls.
@@ -117,10 +117,10 @@ module WeeklyLocalEvents
       return exponential_backoff(retries) unless use_headers
 
       headers = response.headers.is_a?(Hash) ? response.headers : {}
-      retry_after = numeric_header(headers["Retry-After"])
+      retry_after = numeric_header(headers['Retry-After'])
       return [retry_after, MAX_BACKOFF_SECONDS].min if retry_after&.positive?
 
-      reset = reset_seconds(headers["X-Rate-Limit"])
+      reset = reset_seconds(headers['X-Rate-Limit'])
       return [reset, MAX_BACKOFF_SECONDS].min if reset&.positive?
 
       exponential_backoff(retries)

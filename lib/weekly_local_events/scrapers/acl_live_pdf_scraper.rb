@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require "date"
-require "stringio"
-require "pdf/reader"
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'date'
+require 'stringio'
+require 'pdf/reader'
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -20,13 +20,13 @@ module WeeklyLocalEvents
     # Venue is defaulted because the PDF does not carry per-event venues; use
     # the `venue:` config option when the calendar belongs to a single stage.
     class AclLivePdfScraper < BaseScraper
-      BASE_URL = "https://www.acllive.com".freeze
-      PDF_PATH = "/events-tickets/pdf".freeze
-      VENUE_NAME = "ACL Live at The Moody Theater".freeze
-      SOURCE = "acl_live".freeze
+      BASE_URL = 'https://www.acllive.com'
+      PDF_PATH = '/events-tickets/pdf'
+      VENUE_NAME = 'ACL Live at The Moody Theater'
+      SOURCE = 'acl_live'
       WEEKDAYS = %w[SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY].freeze
-      TIME_ONLY = /\A(\d{1,2}:\d{2}\s*(?:am|pm))\z/i.freeze
-      FOOTER = /Powered by TCPDF/i.freeze
+      TIME_ONLY = /\A(\d{1,2}:\d{2}\s*(?:am|pm))\z/i
+      FOOTER = /Powered by TCPDF/i
 
       attr_reader :venue_name
 
@@ -35,7 +35,7 @@ module WeeklyLocalEvents
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config.dup : {}
         @venue_name = cfg.delete(:venue) || VENUE_NAME
-        cfg[:name] = "acl_live_pdf"
+        cfg[:name] = 'acl_live_pdf'
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         cfg[:rate_limit_delay] = 3.0
@@ -57,7 +57,7 @@ module WeeklyLocalEvents
       # @param source [String, IO] PDF bytes, a file path, or an IO
       # @return [Array<Event>]
       def parse_response(source, **options)
-        parse(source, **options) # rubocop:disable Style/ArgumentsForwarding
+        parse(source, **options)
       end
 
       # Parse PDF bytes (or a path/IO) into Event objects.
@@ -152,7 +152,7 @@ module WeeklyLocalEvents
           start_at = Regexp.last_match.begin(0)
           current = groups.last
           if current && (start_at - current[:end] <= 1)
-            current[:text] << " " << word
+            current[:text] << ' ' << word
             current[:end] = start_at + word.length
           else
             groups << { text: +word, start: start_at, end: start_at + word.length }
@@ -194,7 +194,7 @@ module WeeklyLocalEvents
       end
 
       def join_title(lines)
-        lines.join(" ").gsub(/\s+/, " ").strip
+        lines.join(' ').gsub(/\s+/, ' ').strip
       end
 
       def build_event(title, date, time)
@@ -238,7 +238,7 @@ module WeeklyLocalEvents
         return match[1].to_i if match
 
         info = reader.info || {}
-        creation = info[:CreationDate] || info["CreationDate"]
+        creation = info[:CreationDate] || info['CreationDate']
         match = creation.to_s.match(/D:(\d{4})/) if creation
         return match[1].to_i if match
 
@@ -249,7 +249,7 @@ module WeeklyLocalEvents
       def pdf_bytes_from(source)
         return source.read.to_s.b if source.respond_to?(:read)
         return nil unless source.is_a?(String)
-        return source.b if source.start_with?("%PDF")
+        return source.b if source.start_with?('%PDF')
         return File.binread(source).b if File.file?(source)
 
         nil
@@ -257,7 +257,7 @@ module WeeklyLocalEvents
 
       def fetch_pdf
         url = build_url(PDF_PATH)
-        response = http_get(url, "Accept" => "application/pdf")
+        response = http_get(url, 'Accept' => 'application/pdf')
         raise ScraperError, "HTTP #{response.code}: #{url}" unless response.is_a?(Net::HTTPSuccess)
 
         response.body.to_s.b

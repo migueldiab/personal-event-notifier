@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -40,14 +40,14 @@ module WeeklyLocalEvents
     #
     # Rate limit: ~10 requests/minute recommended
     class ParamountAustinScraper < BaseScraper
-      BASE_URL = "https://tickets.austintheatre.org".freeze
-      EVENTS_PATH = "/events".freeze
-      VENUE_NAME = "Paramount Theatre (Austin, TX)".freeze
+      BASE_URL = 'https://tickets.austintheatre.org'
+      EVENTS_PATH = '/events'
+      VENUE_NAME = 'Paramount Theatre (Austin, TX)'
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "paramount_austin"
+        cfg[:name] = 'paramount_austin'
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         cfg[:max_retries] = cfg[:max_retries] || 3
@@ -68,6 +68,7 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def parse_response(html)
         return [] if html.nil?
+
         doc = html.is_a?(String) ? parse_html(html) : html
         events_from_doc(doc)
       end
@@ -79,7 +80,7 @@ module WeeklyLocalEvents
       # @param doc [Nokogiri::HTML::Document]
       # @return [Array<Event>]
       def events_from_doc(doc)
-        doc.css("li.tn-prod-list-item").flat_map do |node|
+        doc.css('li.tn-prod-list-item').flat_map do |node|
           parse_event_node(node) || []
         end
       end
@@ -90,14 +91,14 @@ module WeeklyLocalEvents
       # @return [Event, nil]
       def parse_event_node(node)
         # Extract the product ID from the heading link
-        heading_link = node.at_css(".tn-prod-list-item__property--heading a")
+        heading_link = node.at_css('.tn-prod-list-item__property--heading a')
         return nil unless heading_link
 
-        product_id = extract_product_id(heading_link["href"])
+        product_id = extract_product_id(heading_link['href'])
         return nil if product_id.nil?
 
         # Parse all performances under this event
-        performances = node.css("li.tn-prod-list-item__perf-list-item")
+        performances = node.css('li.tn-prod-list-item__perf-list-item')
         return nil if performances.empty?
 
         performances.map do |perf_node|
@@ -112,12 +113,12 @@ module WeeklyLocalEvents
       # @param title [String] the event title from the parent
       # @return [Event, nil]
       def parse_performance(perf_node, product_id, title)
-        anchor = perf_node.at_css(".tn-prod-list-item__perf-anchor")
+        anchor = perf_node.at_css('.tn-prod-list-item__perf-anchor')
         return nil unless anchor
 
-        perf_date = perf_node.at_css(".tn-prod-list-item__perf-date")
-        perf_time = perf_node.at_css(".tn-prod-list-item__perf-time")
-        perf_title = perf_node.at_css(".tn-performance-title")
+        perf_date = perf_node.at_css('.tn-prod-list-item__perf-date')
+        perf_time = perf_node.at_css('.tn-prod-list-item__perf-time')
+        perf_title = perf_node.at_css('.tn-performance-title')
 
         date = normalize_date(perf_date&.text&.strip) if perf_date
         time = normalize_time(perf_time&.text&.strip) if perf_time
@@ -126,22 +127,20 @@ module WeeklyLocalEvents
         event_title = perf_title&.text&.strip || title
 
         # Build the ticket URL (product/performance format)
-        perf_id = perf_node["data-tn-performance-no"]
+        perf_id = perf_node['data-tn-performance-no']
         ticket_url = if perf_id
-          "#{BASE_URL}/#{product_id}/#{perf_id}"
-        else
-          "#{BASE_URL}/#{product_id}"
-        end
-
-        # Build the event detail URL
-        event_url = "#{BASE_URL}/#{product_id}"
+                       "#{BASE_URL}/#{product_id}/#{perf_id}"
+                     else
+                       "#{BASE_URL}/#{product_id}"
+                     end
 
         venue = Venue.from_hash({ name: VENUE_NAME })
 
         # Extract image URL if available
-        img_node = perf_node.at_css("img") ||
-                   perf_node.ancestors("li.tn-prod-list-item").first&.at_css(".tn-prod-list-item__property--img-container img")
-        image_url = img_node&.at_css("img")&.[]("src")
+        img_selector = '.tn-prod-list-item__property--img-container img'
+        img_node = perf_node.at_css('img') ||
+                   perf_node.ancestors('li.tn-prod-list-item').first&.at_css(img_selector)
+        image_url = img_node&.at_css('img')&.[]('src')
 
         event_hash = {
           title: event_title,
@@ -149,9 +148,9 @@ module WeeklyLocalEvents
           time: time,
           venue: venue,
           url: ticket_url,
-          source: "paramount_austin",
+          source: 'paramount_austin',
           description: extract_description(perf_node, anchor),
-          image_url: image_url,
+          image_url: image_url
         }
 
         Event.from_hash(event_hash)
@@ -164,10 +163,10 @@ module WeeklyLocalEvents
       # @param perf_node [Nokogiri::XML::Element]
       # @param anchor [Nokogiri::XML::Element] the anchor element
       # @return [String, nil]
-      def extract_description(perf_node, anchor)
+      def extract_description(_perf_node, _anchor)
         # Try to get description from the anchor's text content
         # (sometimes descriptions are embedded in the link text)
-        return nil
+        nil
       end
 
       # Extract the product ID from a URL like "https://tickets.austintheatre.org/14376".

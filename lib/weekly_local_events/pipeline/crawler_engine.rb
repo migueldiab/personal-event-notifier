@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-require "nokogiri"
+require 'nokogiri'
 
 module WeeklyLocalEvents
   module Pipeline
     module CrawlerEngine
       def self.for_source(source)
         case source
-        when "austinchronicle"
+        when 'austinchronicle'
           AustinChronicleParser
-        when "do512"
+        when 'do512'
           Do512Parser
-        when "communityimpact"
+        when 'communityimpact'
           CommunityImpactParser
         else
           raise ArgumentError, "Unknown source: #{source}"
@@ -19,7 +19,7 @@ module WeeklyLocalEvents
       end
 
       class AustinChronicleParser
-        BASE_URL = "https://www.austinchronicle.com/calendar"
+        BASE_URL = 'https://www.austinchronicle.com/calendar'
 
         def fetch
           # Placeholder: implement actual scraping
@@ -28,7 +28,7 @@ module WeeklyLocalEvents
       end
 
       class Do512Parser
-        BASE_URL = "https://www.do512.com"
+        BASE_URL = 'https://www.do512.com'
 
         def fetch
           # Placeholder: implement actual scraping
@@ -37,7 +37,7 @@ module WeeklyLocalEvents
       end
 
       class CommunityImpactParser
-        BASE_URL = "https://www.communityimpact.com"
+        BASE_URL = 'https://www.communityimpact.com'
 
         def fetch
           # Placeholder: implement actual scraping

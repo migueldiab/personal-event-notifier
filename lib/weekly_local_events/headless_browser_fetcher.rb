@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "open3"
+require 'open3'
 
 module WeeklyLocalEvents
   # Last-resort fetcher: renders a page with a real headless browser when
@@ -14,28 +14,28 @@ module WeeklyLocalEvents
   class HeadlessBrowserFetcher
     BINARIES = %w[chromium chromium-browser google-chrome google-chrome-stable].freeze
 
-    STEALTH_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " \
-                         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    STEALTH_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' \
+                         '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
     STEALTH_HEADERS = {
-      "User-Agent" => STEALTH_USER_AGENT,
-      "Accept" => "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language" => "en-US,en;q=0.9",
-      "Sec-Fetch-Dest" => "document",
-      "Sec-Fetch-Mode" => "navigate",
-      "Sec-Fetch-Site" => "none",
-      "Upgrade-Insecure-Requests" => "1",
+      'User-Agent' => STEALTH_USER_AGENT,
+      'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language' => 'en-US,en;q=0.9',
+      'Sec-Fetch-Dest' => 'document',
+      'Sec-Fetch-Mode' => 'navigate',
+      'Sec-Fetch-Site' => 'none',
+      'Upgrade-Insecure-Requests' => '1'
     }.freeze
 
     CHROMIUM_FLAGS = [
-      "--headless=new",
-      "--disable-gpu",
-      "--no-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-blink-features=AutomationControlled",
-      "--hide-scrollbars",
-      "--window-size=1920,1080",
-      "--virtual-time-budget=5000",
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-blink-features=AutomationControlled',
+      '--hide-scrollbars',
+      '--window-size=1920,1080',
+      '--virtual-time-budget=5000',
     ].freeze
 
     def initialize(binary: :auto, runner: nil, logger: nil, stealth_headers: STEALTH_HEADERS)
@@ -57,7 +57,7 @@ module WeeklyLocalEvents
         return nil
       end
 
-      user_agent = headers["User-Agent"] || @stealth_headers["User-Agent"] || STEALTH_USER_AGENT
+      user_agent = headers['User-Agent'] || @stealth_headers['User-Agent'] || STEALTH_USER_AGENT
       stdout, stderr, = @runner.call(binary, *CHROMIUM_FLAGS, "--user-agent=#{user_agent}", url)
 
       if stdout.to_s.strip.empty?
@@ -77,7 +77,7 @@ module WeeklyLocalEvents
       return nil if @binary.nil?
       return @binary unless @binary == :auto
 
-      ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).each do |directory|
+      ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).each do |directory|
         BINARIES.each do |name|
           candidate = File.join(directory, name)
           return candidate if File.executable?(candidate)

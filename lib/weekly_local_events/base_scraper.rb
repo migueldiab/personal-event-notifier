@@ -83,14 +83,16 @@ module WeeklyLocalEvents
       # CLI's credential validation: scraping needs timeouts and retries only.
       @config = config.is_a?(Config) ? config : Config.defaults_only
       cfg = config.is_a?(Hash) ? config : {}
-      @name = (cfg[:name] || cfg["name"] || self.class.name.to_s.split("::").last).to_s
-      @base_url = cfg[:base_url] || cfg["base_url"] || ""
-      @date_range = (cfg[:date_range] || (cfg[:date_range_days] && DateRange.from_days(cfg[:date_range_days]))) || DateRange.from_days(@config.date_range_days)
+      @name = (cfg[:name] || cfg['name'] || self.class.name.to_s.split('::').last).to_s
+      @base_url = cfg[:base_url] || cfg['base_url'] || ''
+      @date_range = cfg[:date_range] ||
+                    (cfg[:date_range_days] && DateRange.from_days(cfg[:date_range_days])) ||
+                    DateRange.from_days(@config.date_range_days)
       @rate_limit_delay = (cfg[:rate_limit_delay] || cfg[:request_delay] || 2.0).to_f
       @max_retries = (cfg[:max_retries] || @config.max_retries || 3).to_i
       @user_agent = cfg[:user_agent] || cfg[:useragent] || "WeeklyLocalEvents/#{VERSION}"
-      @headers = (cfg[:headers] || cfg["headers"] || {}).to_h
-      @cookies = (cfg[:cookies] || cfg["cookies"] || {}).to_h
+      @headers = (cfg[:headers] || cfg['headers'] || {}).to_h
+      @cookies = (cfg[:cookies] || cfg['cookies'] || {}).to_h
     end
 
     # Main entry point — returns all events for this scraper.
@@ -190,20 +192,20 @@ module WeeklyLocalEvents
       return 0 if price_string.nil?
 
       s = price_string.to_s.strip.downcase
-      return 0 if s.empty? || s == "free" || s == "tbd" || s == "tba"
+      return 0 if s.empty? || s == 'free' || s == 'tbd' || s == 'tba'
 
       # Remove currency symbols and whitespace
-      s = s.gsub(/[$€£₹]/, "").gsub(/\s+/, "")
+      s = s.gsub(/[$€£₹]/, '').gsub(/\s+/, '')
 
       # Handle ranges: "10-50", "10 to 50", "10–50"
-      if s.include?("-") || s.include?("to")
+      if s.include?('-') || s.include?('to')
         parts = s.split(/[-–]|to/i)
         # Return the minimum price in the range
         s = parts.first.to_s
       end
 
       # Strip non-numeric except decimal point
-      s = s.gsub(/[^0-9.]/, "")
+      s = s.gsub(/[^0-9.]/, '')
       return 0 if s.empty?
 
       dollars = s.to_f
@@ -224,41 +226,39 @@ module WeeklyLocalEvents
 
       # Handle relative dates
       case s.downcase
-      when "today"
+      when 'today'
         return Date.today
-      when "tomorrow"
+      when 'tomorrow'
         return Date.tomorrow
-      when "yesterday"
+      when 'yesterday'
         return Date.yesterday
       end
 
       # Try multiple date formats
       formats = [
-        "%Y-%m-%d",
-        "%m/%d/%Y",
-        "%m-%d-%Y",
-        "%d/%m/%Y",
-        "%B %d, %Y",       # December 01, 2026
-        "%b %d, %Y",       # Dec 01, 2026
-        "%d %B %Y",        # 01 December 2026
-        "%d %b %Y",        # 01 Dec 2026
-        "%Y/%m/%d",
-        "%d-%m-%Y",
+        '%Y-%m-%d',
+        '%m/%d/%Y',
+        '%m-%d-%Y',
+        '%d/%m/%Y',
+        '%B %d, %Y',       # December 01, 2026
+        '%b %d, %Y',       # Dec 01, 2026
+        '%d %B %Y',        # 01 December 2026
+        '%d %b %Y',        # 01 Dec 2026
+        '%Y/%m/%d',
+        '%d-%m-%Y',
       ]
 
       formats.each do |fmt|
-        begin
-          return Date.strptime(s, fmt)
-        rescue ArgumentError
-          next
-        end
+        return Date.strptime(s, fmt)
+      rescue ArgumentError
+        next
       end
 
       # Last resort: try Date.parse (handles many formats)
       begin
-        return Date.parse(s)
+        Date.parse(s)
       rescue ArgumentError, TypeError
-        return nil
+        nil
       end
     end
 
@@ -278,32 +278,37 @@ module WeeklyLocalEvents
 
       # Already in HH:MM format (24h)
       if s =~ /\A(\d{1,2}):(\d{2})\z/
-        hours, minutes = $1.to_i, $2.to_i
-        return format("%02d:%02d", hours, minutes)
+        hours = ::Regexp.last_match(1).to_i
+        minutes = ::Regexp.last_match(2).to_i
+        return format('%02d:%02d', hours, minutes)
       end
 
       # HH:MM AM/PM
       if s =~ /\A(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)\z/
-        hours, minutes, period = $1.to_i, $2.to_i, $3.upcase
-        hours = 0 if hours == 12 && period == "AM"
-        hours = 12 if hours == 12 && period == "PM"
-        hours += 12 if period == "PM" && hours != 12
-        return format("%02d:%02d", hours, minutes)
+        hours = ::Regexp.last_match(1).to_i
+        minutes = ::Regexp.last_match(2).to_i
+        period = ::Regexp.last_match(3).upcase
+        hours = 0 if hours == 12 && period == 'AM'
+        hours = 12 if hours == 12 && period == 'PM'
+        hours += 12 if period == 'PM' && hours != 12
+        return format('%02d:%02d', hours, minutes)
       end
 
       # H:MM AM/PM (single digit hour)
       if s =~ /\A(\d{1,2})\s*(AM|PM|am|pm)\z/
-        hours, period = $1.to_i, $2.upcase
-        hours = 0 if hours == 12 && period == "AM"
-        hours = 12 if hours == 12 && period == "PM"
-        hours += 12 if period == "PM" && hours != 12
-        return format("%02d:00", hours)
+        hours = ::Regexp.last_match(1).to_i
+        period = ::Regexp.last_match(2).upcase
+        hours = 0 if hours == 12 && period == 'AM'
+        hours = 12 if hours == 12 && period == 'PM'
+        hours += 12 if period == 'PM' && hours != 12
+        return format('%02d:00', hours)
       end
 
       # HHMM (no separator)
       if s =~ /\A(\d{4})\z/
-        hours, minutes = s[0..1].to_i, s[2..3].to_i
-        return format("%02d:%02d", hours, minutes)
+        hours = s[0..1].to_i
+        minutes = s[2..3].to_i
+        return format('%02d:%02d', hours, minutes)
       end
 
       # Return as-is if we can't parse it
@@ -320,29 +325,17 @@ module WeeklyLocalEvents
     def validate_event(event)
       errors = []
 
-      if event.title.to_s.strip.empty?
-        errors << "title is empty"
-      end
+      errors << 'title is empty' if event.title.to_s.strip.empty?
 
-      if event.date.nil?
-        errors << "date is missing"
-      end
+      errors << 'date is missing' if event.date.nil?
 
-      if event.venue.nil? || event.venue.name.to_s.strip.empty?
-        errors << "venue is missing or empty"
-      end
+      errors << 'venue is missing or empty' if event.venue.nil? || event.venue.name.to_s.strip.empty?
 
-      if event.url.to_s.strip.empty?
-        errors << "url is empty"
-      end
+      errors << 'url is empty' if event.url.to_s.strip.empty?
 
-      if event.source.to_s.strip.empty?
-        errors << "source is empty"
-      end
+      errors << 'source is empty' if event.source.to_s.strip.empty?
 
-      if errors.any?
-        raise ParseError, "#{name}: Invalid event — #{errors.join(", ")}"
-      end
+      raise ParseError, "#{name}: Invalid event — #{errors.join(", ")}" if errors.any?
 
       event
     end
@@ -354,9 +347,10 @@ module WeeklyLocalEvents
     # @param path [String]
     # @return [String]
     def build_url(path)
-      return path if path.start_with?("http://", "https://")
-      base = base_url.chomp("/")
-      stripped = path.sub(/\A\/+/, "")
+      return path if path.start_with?('http://', 'https://')
+
+      base = base_url.chomp('/')
+      stripped = path.sub(%r{\A/+}, '')
       "#{base}/#{stripped}"
     end
 
@@ -396,7 +390,7 @@ module WeeklyLocalEvents
       response = perform_request(uri, extra_headers)
       return response unless response.is_a?(Net::HTTPRedirection)
 
-      location = response["location"]
+      location = response['location']
       raise ScraperError, "Redirect without Location header: #{url}" if location.to_s.strip.empty?
       raise ScraperError, "Too many redirects for #{url}" if hops_left <= 0
 
@@ -419,12 +413,12 @@ module WeeklyLocalEvents
     # @param uri [URI]
     # @return [Net::HTTPResponse]
     def perform_request(uri, extra_headers = {})
-      require "net/http"
+      require 'net/http'
 
       request = Net::HTTP::Get.new(uri)
-      request["User-Agent"] = user_agent
-      request["Accept"] = "text/html,application/xhtml+xml"
-      request["Accept-Language"] = "en-US,en;q=0.9"
+      request['User-Agent'] = user_agent
+      request['Accept'] = 'text/html,application/xhtml+xml'
+      request['Accept-Language'] = 'en-US,en;q=0.9'
 
       # Set custom headers
       headers.each do |key, value|
@@ -433,8 +427,8 @@ module WeeklyLocalEvents
 
       # Set cookies
       unless cookies.empty?
-        cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join("; ")
-        request["Cookie"] = cookie_str
+        cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join('; ')
+        request['Cookie'] = cookie_str
       end
 
       extra_headers.each { |key, value| request[key] = value.to_s }
@@ -442,9 +436,9 @@ module WeeklyLocalEvents
       Net::HTTP.start(
         uri.hostname,
         uri.port,
-        use_ssl: uri.scheme == "https",
+        use_ssl: uri.scheme == 'https',
         read_timeout: config.request_timeout,
-        open_timeout: config.request_timeout,
+        open_timeout: config.request_timeout
       ) do |http|
         http.request(request)
       end
@@ -456,11 +450,11 @@ module WeeklyLocalEvents
     # @return [Nokogiri::HTML::Document]
     # @raise [ParseError] if Nokogiri is unavailable
     def parse_html(body)
-      require "nokogiri"
-      Nokogiri::HTML5.parse(body, encoding: "UTF-8")
+      require 'nokogiri'
+      Nokogiri::HTML5.parse(body, encoding: 'UTF-8')
     rescue LoadError
-      require "nokogiri"
-      Nokogiri::HTML5.parse(body, encoding: "UTF-8")
+      require 'nokogiri'
+      Nokogiri::HTML5.parse(body, encoding: 'UTF-8')
     end
 
     def log_info(msg)

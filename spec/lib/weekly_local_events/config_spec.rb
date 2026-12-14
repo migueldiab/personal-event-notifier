@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # require "rspec"
-require "spec_helper"
-require "tempfile"
-require "yaml"
+require 'spec_helper'
+require 'tempfile'
+require 'yaml'
 
 # require_relative "../../lib/weekly_local_events"
 
@@ -19,59 +19,60 @@ RSpec.describe WeeklyLocalEvents::Config do
   end
 
   # Retain the Tempfile object itself; dropping it lets GC unlink the path mid-example.
-  let(:config_file) { Tempfile.new(["config", ".yml"]) }
+  let(:config_file) { Tempfile.new(['config', '.yml']) }
   let(:config_path) { config_file.path }
   let(:yaml_content) do
     {
-      "notification_channel_id" => "-1004330304115",
-      "telegram_bot_token" => "123456:ABC-DEF",
-      "sites" => %w[austin_chronicle do512],
-      "log_level" => "DEBUG",
-      "date_range_days" => 14,
-      "request_timeout" => 60,
-      "request_delay" => 5,
-      "max_retries" => 5,
+      'notification_channel_id' => '-1004330304115',
+      'telegram_bot_token' => '123456:ABC-DEF',
+      'sites' => %w[austin_chronicle do512],
+      'log_level' => 'DEBUG',
+      'date_range_days' => 14,
+      'request_timeout' => 60,
+      'request_delay' => 5,
+      'max_retries' => 5
     }
   end
 
   before do
     File.write(config_path, yaml_content.to_yaml)
-    allow(File).to receive(:expand_path).with("~/.hermes/weekly_local_events/config.yml")
-      .and_return(config_path)
+    allow(File).to receive(:expand_path).with('~/.hermes/weekly_local_events/config.yml')
+                                        .and_return(config_path)
   end
 
   after do
     config_file.close!
   end
 
-  describe "#initialize" do
-    it "loads config from YAML file" do
+  describe '#initialize' do
+    it 'loads config from YAML file' do
       config = described_class.new
       expect(config.sites).to eq(%w[austin_chronicle do512])
-      expect(config.log_level).to eq("DEBUG")
+      expect(config.log_level).to eq('DEBUG')
       expect(config.date_range_days).to eq(14)
       expect(config.request_timeout).to eq(60)
       expect(config.request_delay).to eq(5)
       expect(config.max_retries).to eq(5)
     end
 
-    it "uses default values when YAML keys are missing" do
+    it 'uses default values when YAML keys are missing' do
       File.write(config_path, {
-        "notification_channel_id" => "-1004330304115",
-        "telegram_bot_token" => "123456:ABC-DEF",
+        'notification_channel_id' => '-1004330304115',
+        'telegram_bot_token' => '123456:ABC-DEF'
       }.to_yaml)
 
       config = described_class.new
-      expect(config.sites).to eq(%w[austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park cedar_park])
-      expect(config.log_level).to eq("INFO")
+      expect(config.sites).to eq(%w[austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park
+                                    cedar_park])
+      expect(config.log_level).to eq('INFO')
       expect(config.date_range_days).to eq(7)
       expect(config.request_timeout).to eq(30)
       expect(config.request_delay).to eq(2)
       expect(config.max_retries).to eq(3)
     end
 
-    it "validates required keys are present" do
-      File.write(config_path, { "notification_channel_id" => "-1004330304115" }.to_yaml)
+    it 'validates required keys are present' do
+      File.write(config_path, { 'notification_channel_id' => '-1004330304115' }.to_yaml)
 
       expect { described_class.new }.to raise_error(
         WeeklyLocalEvents::ConfigError,
@@ -79,8 +80,8 @@ RSpec.describe WeeklyLocalEvents::Config do
       )
     end
 
-    it "raises ConfigError for invalid YAML" do
-      File.write(config_path, "{ invalid yaml: [broken")
+    it 'raises ConfigError for invalid YAML' do
+      File.write(config_path, '{ invalid yaml: [broken')
 
       expect { described_class.new }.to raise_error(
         WeeklyLocalEvents::ConfigError,
@@ -88,7 +89,7 @@ RSpec.describe WeeklyLocalEvents::Config do
       )
     end
 
-    it "keeps the config file readable after garbage collection" do
+    it 'keeps the config file readable after garbage collection' do
       GC.start(full_mark: true, immediate_sweep: true)
 
       expect(File.exist?(config_path)).to be(true)
@@ -96,81 +97,81 @@ RSpec.describe WeeklyLocalEvents::Config do
     end
   end
 
-  describe "ENV overrides" do
+  describe 'ENV overrides' do
     around do |example|
-      original = ENV["TELEGRAM_BOT_TOKEN"]
-      ENV["TELEGRAM_BOT_TOKEN"] = "env_override_token"
+      original = ENV.fetch('TELEGRAM_BOT_TOKEN', nil)
+      ENV['TELEGRAM_BOT_TOKEN'] = 'env_override_token'
       example.run
-      ENV["TELEGRAM_BOT_TOKEN"] = original
+      ENV['TELEGRAM_BOT_TOKEN'] = original
     end
 
-    it "ENV variables override YAML values" do
+    it 'ENV variables override YAML values' do
       config = described_class.new
-      expect(config.telegram_bot_token).to eq("env_override_token")
+      expect(config.telegram_bot_token).to eq('env_override_token')
     end
   end
 
-  describe "#logger" do
-    it "returns a Logger with the configured level" do
+  describe '#logger' do
+    it 'returns a Logger with the configured level' do
       config = described_class.new
       expect(config.logger).to be_a(Logger)
       expect(config.logger.level).to eq(Logger::DEBUG)
     end
   end
 
-  describe "fallback to ENV" do
+  describe 'fallback to ENV' do
     before do
       File.write(config_path, {
-        "notification_channel_id" => "env_channel",
-        "telegram_bot_token" => "env_token",
+        'notification_channel_id' => 'env_channel',
+        'telegram_bot_token' => 'env_token'
       }.to_yaml)
     end
 
-    it "falls back to ENV when YAML key is nil" do
+    it 'falls back to ENV when YAML key is nil' do
       allow(File).to receive(:expand_path)
-        .with("~/.hermes/weekly_local_events/config.yml")
+        .with('~/.hermes/weekly_local_events/config.yml')
         .and_return(config_path)
 
       config = described_class.new
-      expect(config.telegram_bot_token).to eq("env_token")
+      expect(config.telegram_bot_token).to eq('env_token')
     end
   end
 
-  describe "cached fixture path" do
-    it "reads cached_fixture_path from YAML" do
-      fixture = File.join(__dir__, "..", "..", "fixtures", "cached_calendar.html")
+  describe 'cached fixture path' do
+    it 'reads cached_fixture_path from YAML' do
+      fixture = File.join(__dir__, '..', '..', 'fixtures', 'cached_calendar.html')
       File.write(config_path, yaml_content.merge(
-        "cached_fixture_path" => fixture
+        'cached_fixture_path' => fixture
       ).to_yaml)
 
       expect(described_class.new.cached_fixture_path).to eq(fixture)
     end
 
-    it "defaults to nil when no cached fixture is configured" do
+    it 'defaults to nil when no cached fixture is configured' do
       expect(described_class.new.cached_fixture_path).to be_nil
     end
   end
 
-  describe "Cedar Park calendar opt-in flag" do
-    it "defaults to false" do
+  describe 'Cedar Park calendar opt-in flag' do
+    it 'defaults to false' do
       expect(described_class.new.enable_cedar_park_calendar?).to be(false)
     end
 
-    it "reads true from YAML" do
-      File.write(config_path, yaml_content.merge("enable_cedar_park_calendar" => true).to_yaml)
+    it 'reads true from YAML' do
+      File.write(config_path, yaml_content.merge('enable_cedar_park_calendar' => true).to_yaml)
 
       expect(described_class.new.enable_cedar_park_calendar?).to be(true)
     end
 
-    context "when set from an ENV override" do
+    context 'when set from an ENV override' do
       around do |example|
-        original = ENV.fetch("ENABLE_CEDAR_PARK_CALENDAR", nil)
-        ENV["ENABLE_CEDAR_PARK_CALENDAR"] = "true"
+        original = ENV.fetch('ENABLE_CEDAR_PARK_CALENDAR', nil)
+        ENV['ENABLE_CEDAR_PARK_CALENDAR'] = 'true'
         example.run
-        ENV["ENABLE_CEDAR_PARK_CALENDAR"] = original
+        ENV['ENABLE_CEDAR_PARK_CALENDAR'] = original
       end
 
-      it "accepts the string true" do
+      it 'accepts the string true' do
         expect(described_class.new.enable_cedar_park_calendar?).to be(true)
       end
     end

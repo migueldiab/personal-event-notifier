@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require "cgi"
-require "net/http"
-require "nokogiri"
-require "time"
-require "tzinfo"
-require "uri"
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'cgi'
+require 'net/http'
+require 'nokogiri'
+require 'time'
+require 'tzinfo'
+require 'uri'
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -23,13 +23,13 @@ module WeeklyLocalEvents
     # Feed: https://www.cedarparktexas.gov/RSSFeed.aspx?ModID=58&CID=All-calendar.xml
     # Recon: docs/cedar_park_recon.md
     class CedarParkRssScraper < BaseScraper
-      SOURCE_NAME = "cedar_park_rss".freeze
-      BASE_URL = "https://www.cedarparktexas.gov".freeze
+      SOURCE_NAME = 'cedar_park_rss'
+      BASE_URL = 'https://www.cedarparktexas.gov'
       FEED_URL = "#{BASE_URL}/RSSFeed.aspx?ModID=58&CID=All-calendar.xml".freeze
-      DEFAULT_VENUE = "Cedar Park, TX".freeze
-      TIMEZONE = TZInfo::Timezone.get("America/Chicago")
+      DEFAULT_VENUE = 'Cedar Park, TX'
+      TIMEZONE = TZInfo::Timezone.get('America/Chicago')
       NAMESPACES = {
-        "calendarEvent" => "https://www.cedarparktexas.gov/Calendar.aspx",
+        'calendarEvent' => 'https://www.cedarparktexas.gov/Calendar.aspx'
       }.freeze
 
       # @param config [Config, Hash, nil] scraper configuration
@@ -58,7 +58,7 @@ module WeeklyLocalEvents
         return [] if xml.nil? || xml.to_s.strip.empty?
 
         doc = xml.is_a?(Nokogiri::XML::Document) ? xml : Nokogiri::XML(xml.to_s)
-        doc.xpath("//item").filter_map { |item| parse_item(item) }
+        doc.xpath('//item').filter_map { |item| parse_item(item) }
       end
 
       # Stable dedupe key derived from the calendar event id in the item URL.
@@ -79,7 +79,7 @@ module WeeklyLocalEvents
       def starts_at(event)
         return nil unless event&.date
 
-        hour, minute = (event.begin_time || "00:00").split(":").map(&:to_i)
+        hour, minute = (event.begin_time || '00:00').split(':').map(&:to_i)
         TIMEZONE.local_time(event.date.year, event.date.month, event.date.day, hour, minute, 0)
       end
 
@@ -92,13 +92,13 @@ module WeeklyLocalEvents
       def fetch_feed
         uri = URI(FEED_URL)
         request = Net::HTTP::Get.new(uri)
-        request["User-Agent"] = user_agent
-        request["Accept"] = "application/rss+xml, application/xml, text/xml"
+        request['User-Agent'] = user_agent
+        request['Accept'] = 'application/rss+xml, application/xml, text/xml'
 
         response = Net::HTTP.start(
           uri.hostname,
           uri.port,
-          use_ssl: uri.scheme == "https",
+          use_ssl: uri.scheme == 'https',
           open_timeout: config.request_timeout,
           read_timeout: config.request_timeout
         ) { |http| http.request(request) }
@@ -118,15 +118,15 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [Event, nil]
       def parse_item(item)
-        title = text_of(item, "title")
-        url = absolute_link(text_of(item, "link"))
+        title = text_of(item, 'title')
+        url = absolute_link(text_of(item, 'link'))
         date = event_date(item)
         return nil if title.empty? || url.nil? || date.nil?
 
         eid = eid_from_url(url)
         tags = []
         tags << "eid:#{eid}" if eid
-        tags << "cancelled" if title.match?(/\ACANCELLED:/i)
+        tags << 'cancelled' if title.match?(/\ACANCELLED:/i)
         start_time, finish_time = time_range(item)
 
         Event.from_hash(
@@ -154,7 +154,7 @@ module WeeklyLocalEvents
       def absolute_link(link)
         return nil if link.empty?
         return link if link.match?(%r{\Ahttps?://})
-        return "#{BASE_URL}#{link}" if link.start_with?("/")
+        return "#{BASE_URL}#{link}" if link.start_with?('/')
 
         nil
       end
@@ -164,25 +164,25 @@ module WeeklyLocalEvents
       #
       # @return [Date, nil]
       def event_date(item)
-        value = namespaced_text(item, "EventDates")
-        value = description_field(item, "Event dates?:") if value.empty?
+        value = namespaced_text(item, 'EventDates')
+        value = description_field(item, 'Event dates?:') if value.empty?
         first = value.split(/\s*(?:-|–|—|\bto\b)\s*/).first.to_s.strip
         normalize_date(first)
       end
 
       # @return [Array<String, nil>] start and end in 24-hour format
       def time_range(item)
-        value = namespaced_text(item, "EventTimes")
-        value = description_field(item, "Event Time:") if value.empty?
+        value = namespaced_text(item, 'EventTimes')
+        value = description_field(item, 'Event Time:') if value.empty?
         parts = value.split(/\s*(?:-|–|—|\bto\b)\s*/).map { |part| normalize_time(part) }
         [parts.first, parts.last]
       end
 
       # @return [Venue]
       def event_venue(item)
-        location = namespaced_text(item, "Location")
-        location = description_field(item, "Location:") if location.empty?
-        location = location.gsub(%r{<br\s*/?>}i, ", ").gsub(/\s+/, " ").strip
+        location = namespaced_text(item, 'Location')
+        location = description_field(item, 'Location:') if location.empty?
+        location = location.gsub(%r{<br\s*/?>}i, ', ').gsub(/\s+/, ' ').strip
         name = location.empty? ? DEFAULT_VENUE : location
 
         Venue.new(
@@ -212,27 +212,27 @@ module WeeklyLocalEvents
       # @return [String] plain-text title or description field
       def text_of(item, name)
         node = item.at_xpath(name)
-        node ? node.text.strip : ""
+        node ? node.text.strip : ''
       end
 
       # @return [String] text from a namespaced calendarEvent field
       def namespaced_text(item, field)
         node = item.at_xpath("calendarEvent:#{field}", NAMESPACES)
-        node ? node.text.strip : ""
+        node ? node.text.strip : ''
       end
 
       # @return [String] cleaned HTML description
       def description(item)
-        raw = text_of(item, "description")
-        text = CGI.unescapeHTML(raw).gsub(%r{<br\s*/?>}i, ", ").gsub(/<[^>]+>/, " ")
-        text.gsub(/\s+/, " ").strip
+        raw = text_of(item, 'description')
+        text = CGI.unescapeHTML(raw).gsub(%r{<br\s*/?>}i, ', ').gsub(/<[^>]+>/, ' ')
+        text.gsub(/\s+/, ' ').strip
       end
 
       # Fallback for older feeds that only put the value in <description>.
       # @return [String]
       def description_field(item, label)
         match = description(item).match(/#{label}\s*:?\s*(.+?)(?:,?\s*(?:Event Time:|Location:|$))/i)
-        match ? match[1].strip : ""
+        match ? match[1].strip : ''
       end
 
       # @return [String, nil] numeric calendar event id

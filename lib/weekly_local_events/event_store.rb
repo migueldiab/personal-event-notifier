@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "fileutils"
-require "json"
-require "time"
+require 'fileutils'
+require 'json'
+require 'time'
 
 module WeeklyLocalEvents
   # Persists structured events to a JSON file at an absolute path.
@@ -24,11 +24,11 @@ module WeeklyLocalEvents
     def write(events)
       FileUtils.mkdir_p(File.dirname(path))
       payload = {
-        "generated_at" => Time.now.utc.iso8601,
-        "count" => events.length,
-        "events" => events
+        'generated_at' => Time.now.utc.iso8601,
+        'count' => events.length,
+        'events' => events
       }
-      File.write(path, JSON.pretty_generate(payload), encoding: "UTF-8")
+      File.write(path, JSON.pretty_generate(payload), encoding: 'UTF-8')
       path
     end
 
@@ -38,7 +38,7 @@ module WeeklyLocalEvents
     def read
       return [] unless File.file?(path)
 
-      JSON.parse(File.read(path, encoding: "UTF-8"))["events"] || []
+      JSON.parse(File.read(path, encoding: 'UTF-8'))['events'] || []
     end
   end
 end

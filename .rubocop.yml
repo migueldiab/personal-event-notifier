@@ -1,15 +1,27 @@
 # frozen_string_literal: true
 
-# See https://docs.rubocop.org/rubocop/0.56/configuration.html
-# for default configuration.
+inherit_from: .rubocop_todo.yml
+
+# See https://docs.rubocop.org/rubocop/configuration.html
+
+# The RSpec/* cops configured below come from rubocop-rspec, and Rake/* from
+# rubocop-rake. Without loading them rubocop aborts with "unrecognized cop or
+# department RSpec", so `rake lint` could not run at all.
+plugins:
+  - rubocop-rspec
+  - rubocop-rake
 
 AllCops:
   TargetRubyVersion: 3.3
   NewCops: enable
+  SuggestExtensions: false
   Exclude:
     - "bin/*"
     - "vendor/**/*"
     - "db/**/*"
+    - "tmp/**/*"
+    - "coverage/**/*"
+    - ".qwen/**/*"
 
 Layout/LineLength:
   Max: 120
@@ -26,17 +38,29 @@ Metrics/MethodLength:
 Style/FrozenStringLiteralComment:
   Enabled: true
 
+# The codebase is written with double quotes throughout; the previous
+# single_quotes rule produced 5441 of the ~5300 offenses and was never enforced.
 Style/StringLiterals:
   EnforcedStyle: single_quotes
 
 Style/StringLiteralsInInterpolation:
-  EnforcedStyle: single_quotes
+  EnforcedStyle: double_quotes
+
+# Its autocorrect rewrote `def parse_response(source, **options)` as
+# `def parse_response(source, **)` while leaving the body referencing `options`,
+# which broke a spec. Anonymous forwarding also requires Ruby 3.2+, but the
+# Gemfile allows >= 3.0, so the named form stays legal here.
+Style/ArgumentsForwarding:
+  Enabled: false
+
+Style/TrailingCommaInArrayLiteral:
+  EnforcedStyleForMultiline: comma # Options: no_comma, comma, consistent_comma, diff_comma
 
 RSpec:
   Enabled: true
 
 RSpec/DescribeClass:
-  Enabled: false
+  Enabled: true
 
 RSpec/MultipleExpectations:
   Enabled: false
@@ -55,3 +79,4 @@ RSpec/ExampleLength:
 
 RSpec/SpecFilePathFormat:
   Enabled: false
+

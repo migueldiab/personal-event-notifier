@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-require "date"
-require "json"
-require "net/http"
-require "stringio"
-require "uri"
-require "zlib"
-require "weekly_local_events/version"
+require 'date'
+require 'json'
+require 'net/http'
+require 'stringio'
+require 'uri'
+require 'zlib'
+require 'weekly_local_events/version'
 
 module WeeklyLocalEvents
   # Fetches a blocked page through the cheapest route that yields a genuine
@@ -23,11 +23,11 @@ module WeeklyLocalEvents
   # fixture-ready header comment. Recon: docs/cedar_park_recon.md.
   class ArchivedSnapshotFetcher
     ARCHIVE_TODAY_DOMAINS = %w[archive.ph archive.md archive.li archive.is].freeze
-    AVAILABILITY_URL = "https://archive.org/wayback/available?url=%<url>s"
-    CDX_URL = "https://web.archive.org/cdx/search/cdx?url=%<url>s&output=json" \
-              "&filter=statuscode:200&limit=10"
-    RAW_SNAPSHOT_URL = "https://web.archive.org/web/%<timestamp>sid_/%<url>s"
-    JINA_URL = "https://r.jina.ai/%<url>s"
+    AVAILABILITY_URL = 'https://archive.org/wayback/available?url=%<url>s'
+    CDX_URL = 'https://web.archive.org/cdx/search/cdx?url=%<url>s&output=json' \
+              '&filter=statuscode:200&limit=10'
+    RAW_SNAPSHOT_URL = 'https://web.archive.org/web/%<timestamp>sid_/%<url>s'
+    JINA_URL = 'https://r.jina.ai/%<url>s'
     USER_AGENT = "WeeklyLocalEvents/#{VERSION}".freeze
     MAX_REDIRECTS = 3
 
@@ -40,7 +40,7 @@ module WeeklyLocalEvents
       def captured_on
         return nil if snapshot_timestamp.to_s.empty?
 
-        Date.strptime(snapshot_timestamp.to_s[0, 8], "%Y%m%d").strftime("%Y-%m-%d")
+        Date.strptime(snapshot_timestamp.to_s[0, 8], '%Y%m%d').strftime('%Y-%m-%d')
       rescue ArgumentError
         nil
       end
@@ -58,8 +58,8 @@ module WeeklyLocalEvents
 
       # Suitable for prepending to a captured fixture so its age is auditable.
       def provenance_header
-        stamp = snapshot_timestamp || "unknown"
-        date = captured_on ? " (as archived #{captured_on})" : ""
+        stamp = snapshot_timestamp || 'unknown'
+        date = captured_on ? " (as archived #{captured_on})" : ''
         ["# source: #{source_url}", "# route: #{route} | snapshot: #{stamp}#{date}"].join("\n")
       end
 
@@ -175,7 +175,7 @@ module WeeklyLocalEvents
 
     # @param request [#call] injectable HTTP client called as +#call(url, headers:)+
     # @param jina_api_key [String, nil] defaults to ENV["JINA_API_KEY"]
-    def initialize(request: nil, jina_api_key: ENV.fetch("JINA_API_KEY", nil),
+    def initialize(request: nil, jina_api_key: ENV.fetch('JINA_API_KEY', nil),
                    min_body_bytes: 200, timeout: 30)
       @request = request || method(:default_request)
       @jina_api_key = jina_api_key
@@ -207,13 +207,13 @@ module WeeklyLocalEvents
       data = request_json(format(AVAILABILITY_URL, url: source))
       return nil unless data.is_a?(Hash)
 
-      closest = data.dig("archived_snapshots", "closest")
+      closest = data.dig('archived_snapshots', 'closest')
       return nil unless closest.is_a?(Hash)
 
-      available = [true, "true"].include?(closest["available"]) || closest["status"].to_s == "200"
+      available = [true, 'true'].include?(closest['available']) || closest['status'].to_s == '200'
       return nil unless available
 
-      timestamp = closest["timestamp"].to_s
+      timestamp = closest['timestamp'].to_s
       return nil unless timestamp.match?(/\A\d{14}\z/)
 
       raw_snapshot(source, timestamp, :wayback)
@@ -231,12 +231,12 @@ module WeeklyLocalEvents
 
     def cdx_snapshot_timestamp(data)
       columns = data.first.map { |name| name.to_s.downcase }
-      timestamp_index = columns.index("timestamp")
-      status_index = columns.index("statuscode")
+      timestamp_index = columns.index('timestamp')
+      status_index = columns.index('statuscode')
       return nil unless timestamp_index && status_index
 
       row = data.drop(1).find do |candidate|
-        candidate[status_index].to_s == "200" && candidate[timestamp_index].to_s.match?(/\A\d{14}\z/)
+        candidate[status_index].to_s == '200' && candidate[timestamp_index].to_s.match?(/\A\d{14}\z/)
       end
       row&.at(timestamp_index)&.to_s
     end
@@ -261,7 +261,7 @@ module WeeklyLocalEvents
           route: :archive_today,
           kind: :snapshot,
           min_bytes: [@min_body_bytes, 2_000].max,
-          headers: { "Accept" => "text/html" }
+          headers: { 'Accept' => 'text/html' }
         )
         return snapshot if snapshot
       end
@@ -278,7 +278,7 @@ module WeeklyLocalEvents
         route: :jina,
         kind: :live,
         min_bytes: 32,
-        headers: { "Authorization" => "Bearer #{@jina_api_key}", "Accept" => "text/markdown" }
+        headers: { 'Authorization' => "Bearer #{@jina_api_key}", 'Accept' => 'text/markdown' }
       )
     end
 
@@ -340,8 +340,8 @@ module WeeklyLocalEvents
     # Wayback id_ snapshots arrive gzip-encoded even without --compressed.
     def decode_body(raw, headers)
       text = raw.to_s
-      encoded = headers["content-encoding"].to_s.downcase
-      return inflate(text) if encoded.include?("gzip") || gzip_magic?(text)
+      encoded = headers['content-encoding'].to_s.downcase
+      return inflate(text) if encoded.include?('gzip') || gzip_magic?(text)
 
       text
     end
@@ -353,7 +353,7 @@ module WeeklyLocalEvents
     def inflate(text)
       Zlib::GzipReader.new(StringIO.new(text)).read
     rescue Zlib::Error, IOError, ArgumentError
-      ""
+      ''
     end
 
     def record_rejection(route, url, reason)
@@ -363,8 +363,8 @@ module WeeklyLocalEvents
 
     def build_request(uri, headers)
       request = Net::HTTP::Get.new(uri)
-      request["User-Agent"] = USER_AGENT
-      request["Accept-Encoding"] = "gzip"
+      request['User-Agent'] = USER_AGENT
+      request['Accept-Encoding'] = 'gzip'
       headers.each { |key, value| request[key] = value.to_s }
       request
     end
@@ -376,11 +376,11 @@ module WeeklyLocalEvents
 
         response = Net::HTTP.start(
           current.hostname, current.port,
-          use_ssl: current.scheme == "https",
+          use_ssl: current.scheme == 'https',
           open_timeout: @timeout, read_timeout: @timeout
         ) { |http| http.request(request) }
 
-        location = response["Location"]
+        location = response['Location']
         if response.code.to_i.between?(300, 399) && !location.to_s.empty?
           current = URI.join(current, location)
           next

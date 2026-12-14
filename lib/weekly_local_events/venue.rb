@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "active_model"
-require "net/http"
-require "uri"
-require "json"
+require 'active_model'
+require 'net/http'
+require 'uri'
+require 'json'
 
 module WeeklyLocalEvents
   # Raised when Venue.from_hash is called with missing required fields.
@@ -38,7 +38,7 @@ module WeeklyLocalEvents
 
     # Google Maps Geocoding API key (set via GEOCODER_API_KEY env var).
     # If not set, geocode! falls back to a manual lookup via the city/state.
-    GOOGLE_MAPS_API_KEY = ENV.fetch("GEOCODER_API_KEY", nil)
+    GOOGLE_MAPS_API_KEY = ENV.fetch('GEOCODER_API_KEY', nil)
 
     # @param name [String] - required venue name
     # @param address [String, nil] - street address
@@ -50,7 +50,7 @@ module WeeklyLocalEvents
     # @param website [String, nil] - venue website URL
     # @param phone [String, nil] - contact phone number
     # @param url [String, nil] - alias for website
-    def initialize(name:, address: nil, city: nil, state: "TX", zip: nil,
+    def initialize(name:, address: nil, city: nil, state: 'TX', zip: nil,
                    lat: nil, lng: nil, website: nil, phone: nil, url: nil)
       @name = name.to_s.strip
       @address = address.to_s.strip
@@ -72,20 +72,20 @@ module WeeklyLocalEvents
     def self.from_hash(hash)
       return nil unless hash.is_a?(Hash)
 
-      name = hash[:name] || hash["name"]
-      raise VenueParseError, "Missing required field: name" unless name && !name.to_s.strip.empty?
+      name = hash[:name] || hash['name']
+      raise VenueParseError, 'Missing required field: name' unless name && !name.to_s.strip.empty?
 
       new(
         name: name,
-        address: hash[:address] || hash["address"],
-        city: hash[:city] || hash["city"],
-        state: hash[:state] || hash["state"],
-        zip: hash[:zip] || hash["zip"],
+        address: hash[:address] || hash['address'],
+        city: hash[:city] || hash['city'],
+        state: hash[:state] || hash['state'],
+        zip: hash[:zip] || hash['zip'],
         lat: hash[:lat],
         lng: hash[:lng],
-        website: hash[:website] || hash["website"],
-        phone: hash[:phone] || hash["phone"],
-        url: hash[:url] || hash["url"],
+        website: hash[:website] || hash['website'],
+        phone: hash[:phone] || hash['phone'],
+        url: hash[:url] || hash['url']
       )
     end
 
@@ -103,7 +103,7 @@ module WeeklyLocalEvents
         lng: lng,
         website: website,
         phone: phone,
-        url: url,
+        url: url
       }
     end
 
@@ -118,11 +118,12 @@ module WeeklyLocalEvents
     def full_address
       parts = [address, city, state, zip].compact.reject(&:empty?)
       return name if parts.empty?
+
       # If only state is present (and no address components), exclude it
       parts = [] if parts == [state] && address.empty? && city.empty? && zip.empty?
       return name if parts.empty?
 
-      "#{name}: #{parts.join(', ')}"
+      "#{name}: #{parts.join(", ")}"
     end
 
     # Geocode the venue using the Google Maps Geocoding API.
@@ -150,9 +151,9 @@ module WeeklyLocalEvents
     # @return [Float] distance in miles
     # @raise [ArgumentError] if lat/lng are not numeric
     def distance_from(lat, lng)
-      raise ArgumentError, "lat must be numeric" unless lat.is_a?(Numeric)
-      raise ArgumentError, "lng must be numeric" unless lng.is_a?(Numeric)
-      raise ArgumentError, "Venue coordinates must be set" unless @lat && @lng
+      raise ArgumentError, 'lat must be numeric' unless lat.is_a?(Numeric)
+      raise ArgumentError, 'lng must be numeric' unless lng.is_a?(Numeric)
+      raise ArgumentError, 'Venue coordinates must be set' unless @lat && @lng
 
       haversine_distance(@lat, @lng, lat, lng)
     end
@@ -170,6 +171,7 @@ module WeeklyLocalEvents
     # @return [Boolean]
     def ==(other)
       return false unless other.is_a?(Venue)
+
       name == other.name && address == other.address && city == other.city && state == other.state
     end
 
@@ -182,28 +184,28 @@ module WeeklyLocalEvents
     private
 
     def geocode_with_google!
-      query = [address, city, state, zip].compact.join(", ")
+      query = [address, city, state, zip].compact.join(', ')
       return if query.strip.empty?
 
-      uri = URI("https://maps.googleapis.com/maps/api/geocode/json")
+      uri = URI('https://maps.googleapis.com/maps/api/geocode/json')
       uri.query = URI.encode_www_form(
         address: query,
-        key: GOOGLE_MAPS_API_KEY,
+        key: GOOGLE_MAPS_API_KEY
       )
 
       response = Net::HTTP.get(uri)
       data = JSON.parse(response)
 
-      if data["status"] != "OK"
-        raise GeocodeError, "Google Maps geocoding failed: #{data['status']} - #{data['error_message']}"
+      if data['status'] != 'OK'
+        raise GeocodeError, "Google Maps geocoding failed: #{data["status"]} - #{data["error_message"]}"
       end
 
-      results = data["results"]
+      results = data['results']
       raise GeocodeError, "No results found for '#{query}'" if results.empty?
 
       place = results.first
-      @lat = place["geometry"]["location"]["lat"].to_f
-      @lng = place["geometry"]["location"]["lng"].to_f
+      @lat = place['geometry']['location']['lat'].to_f
+      @lng = place['geometry']['location']['lng'].to_f
     end
 
     def geocode_fallback!
@@ -212,20 +214,27 @@ module WeeklyLocalEvents
       return if city.nil? || city.strip.empty?
 
       case city.downcase
-      when "dallas"
-        @lat, @lng = 32.7767, -96.7970
-      when "houston"
-        @lat, @lng = 29.7604, -95.3698
-      when "san antonio"
-        @lat, @lng = 29.4241, -98.4936
-      when "fort worth"
-        @lat, @lng = 32.7555, -97.3308
-      when "el paso"
-        @lat, @lng = 31.7619, -106.4850
-      when "austin"
-        @lat, @lng = 30.2672, -97.7431
+      when 'dallas'
+        @lat = 32.7767
+        @lng = -96.7970
+      when 'houston'
+        @lat = 29.7604
+        @lng = -95.3698
+      when 'san antonio'
+        @lat = 29.4241
+        @lng = -98.4936
+      when 'fort worth'
+        @lat = 32.7555
+        @lng = -97.3308
+      when 'el paso'
+        @lat = 31.7619
+        @lng = -106.4850
+      when 'austin'
+        @lat = 30.2672
+        @lng = -97.7431
       else
-        @lat, @lng = 30.2672, -97.7431  # default: Austin, TX
+        @lat = 30.2672
+        @lng = -97.7431 # default: Austin, TX
       end
     end
 
@@ -242,10 +251,10 @@ module WeeklyLocalEvents
       dlat = (lat2 - lat1) * Math::PI / 180
       dlng = (lng2 - lng1) * Math::PI / 180
 
-      a = Math.sin(dlat / 2) ** 2 +
-          Math.cos(lat1 * Math::PI / 180) *
+      a = (Math.sin(dlat / 2)**2) +
+          (Math.cos(lat1 * Math::PI / 180) *
           Math.cos(lat2 * Math::PI / 180) *
-          Math.sin(dlng / 2) ** 2
+          (Math.sin(dlng / 2)**2))
 
       c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
       earth_radius_miles * c

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "date"
-require "json"
-require "time"
-require "weekly_local_events/eventbrite_api_client"
+require 'date'
+require 'json'
+require 'time'
+require 'weekly_local_events/eventbrite_api_client'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -22,9 +22,9 @@ module WeeklyLocalEvents
       class NoVenuesFound < Error; end
 
       DEFAULT_MAX_PAGES = 10
-      SOURCE_WORKFLOW = "Discover Austin venue/organizer IDs via the public Eventbrite " \
-                        "Austin pages, validate them against /v3/venues/{id}/events/ or " \
-                        "/v3/organizers/{id}/events/, then persist them as source entries.".freeze
+      SOURCE_WORKFLOW = 'Discover Austin venue/organizer IDs via the public Eventbrite ' \
+                        'Austin pages, validate them against /v3/venues/{id}/events/ or ' \
+                        '/v3/organizers/{id}/events/, then persist them as source entries.'
 
       attr_reader :max_pages, :max_detail_events
 
@@ -82,8 +82,8 @@ module WeeklyLocalEvents
         when Array
           input
         when String
-          data = JSON.parse(File.read(input, encoding: "UTF-8"))
-          data.is_a?(Array) ? data : (data["entries"] || data["sources"] || [])
+          data = JSON.parse(File.read(input, encoding: 'UTF-8'))
+          data.is_a?(Array) ? data : (data['entries'] || data['sources'] || [])
         when nil
           []
         else
@@ -92,7 +92,7 @@ module WeeklyLocalEvents
       end
 
       def fetch_source_events(source)
-        endpoint = source["endpoint"] || source[:endpoint]
+        endpoint = source['endpoint'] || source[:endpoint]
         return [] if endpoint.to_s.empty?
 
         listed = collect_pages(endpoint)
@@ -106,28 +106,28 @@ module WeeklyLocalEvents
         seen_ids = {}
         (1..max_pages).each do |page|
           body = api_client.get(endpoint, query: { page: page })
-          page_events = body.is_a?(Hash) ? (body["events"] || []) : []
+          page_events = body.is_a?(Hash) ? (body['events'] || []) : []
           break if page_events.empty?
 
           page_events.each do |event|
-            id = event["id"].to_s
+            id = event['id'].to_s
             next if id.empty? || seen_ids[id]
 
             seen_ids[id] = true
             events << event
           end
 
-          pagination = body["pagination"] || {}
-          break unless pagination["has_more_items"]
+          pagination = body['pagination'] || {}
+          break unless pagination['has_more_items']
         end
         events
       end
 
       def fetch_detail(listed_event)
-        id = listed_event["id"].to_s
+        id = listed_event['id'].to_s
         return nil if id.empty?
 
-        api_client.get("/v3/events/#{id}/", query: { expand: "ticket_classes" })
+        api_client.get("/v3/events/#{id}/", query: { expand: 'ticket_classes' })
       rescue EventbriteApiClient::NotFoundError
         nil
       end
@@ -143,58 +143,58 @@ module WeeklyLocalEvents
 
       def normalize_event(listed, source, detail)
         data = detail.is_a?(Hash) ? detail : listed
-        venue = fetch_venue(listed["venue_id"] || data["venue_id"])
+        venue = fetch_venue(listed['venue_id'] || data['venue_id'])
         price = price_fields(detail)
 
         {
-          id: data["id"].to_s,
-          title: text_of(data, "name"),
-          start_date: data.dig("start", "local"),
-          end_date: data.dig("end", "local"),
-          start_timezone: data.dig("start", "timezone"),
-          venue_id: data["venue_id"].to_s,
-          venue_name: venue&.dig("name"),
-          venue_address: venue&.dig("address", "localized_address_display"),
-          ticket_url: data["url"],
-          description: data.dig("description", "text"),
+          id: data['id'].to_s,
+          title: text_of(data, 'name'),
+          start_date: data.dig('start', 'local'),
+          end_date: data.dig('end', 'local'),
+          start_timezone: data.dig('start', 'timezone'),
+          venue_id: data['venue_id'].to_s,
+          venue_name: venue&.dig('name'),
+          venue_address: venue&.dig('address', 'localized_address_display'),
+          ticket_url: data['url'],
+          description: data.dig('description', 'text'),
           price: price[:display],
           price_cents: price[:cents],
           currency: price[:currency],
           is_free: price[:free],
-          source: "eventbrite_api",
-          source_type: source["type"] || source[:type],
-          source_id: (source["id"] || source[:id]).to_s,
+          source: 'eventbrite_api',
+          source_type: source['type'] || source[:type],
+          source_id: (source['id'] || source[:id]).to_s,
           scraped_at: Time.now.utc.iso8601
         }
       end
 
       def price_fields(detail)
-        classes = detail.is_a?(Hash) ? detail["ticket_classes"] : nil
+        classes = detail.is_a?(Hash) ? detail['ticket_classes'] : nil
         return { display: nil, cents: nil, currency: nil, free: nil } unless classes.is_a?(Array)
 
-        visible = classes.reject { |ticket_class| ticket_class["hidden_currently"] }
+        visible = classes.reject { |ticket_class| ticket_class['hidden_currently'] }
         return { display: nil, cents: nil, currency: nil, free: nil } if visible.empty?
 
-        paid = visible.reject { |ticket_class| ticket_class["free"] || ticket_class.dig("cost", "value").to_i.zero? }
-        chosen = (paid.empty? ? visible : paid).min_by { |ticket_class| ticket_class.dig("cost", "value").to_i }
-        cost = chosen["cost"].is_a?(Hash) ? chosen["cost"] : {}
-        cents = cost["value"].to_i
-        free = chosen["free"] || cents.zero?
+        paid = visible.reject { |ticket_class| ticket_class['free'] || ticket_class.dig('cost', 'value').to_i.zero? }
+        chosen = (paid.empty? ? visible : paid).min_by { |ticket_class| ticket_class.dig('cost', 'value').to_i }
+        cost = chosen['cost'].is_a?(Hash) ? chosen['cost'] : {}
+        cents = cost['value'].to_i
+        free = chosen['free'] || cents.zero?
         {
-          display: free ? "Free" : (cost["display"] || format_cents(cents)),
+          display: free ? 'Free' : (cost['display'] || format_cents(cents)),
           cents: cents,
-          currency: cost["currency"] || detail["currency"],
+          currency: cost['currency'] || detail['currency'],
           free: free
         }
       end
 
       def format_cents(cents)
-        "$%.2f" % (cents / 100.0)
+        '$%.2f' % (cents / 100.0)
       end
 
       def text_of(hash, key)
         value = hash[key]
-        value.is_a?(Hash) ? value["text"] : value
+        value.is_a?(Hash) ? value['text'] : value
       end
 
       def in_range?(event, date_range)

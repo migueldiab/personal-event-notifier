@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "spec_helper"
-require "webmock/rspec"
-require "weekly_local_events/scrapers/austin_chronicle_combined_scraper"
+require 'spec_helper'
+require 'webmock/rspec'
+require 'weekly_local_events/scrapers/austin_chronicle_combined_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   subject(:scraper) { described_class.new(config) }
@@ -10,8 +10,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(1) }
   let(:config_with_range) do
-    { name: "austin_chronicle_combined", base_url: "https://www.austinchronicle.com",
-      date_range: date_range, user_agent: "TestBot/1.0" }
+    { name: 'austin_chronicle_combined', base_url: 'https://www.austinchronicle.com',
+      date_range: date_range, user_agent: 'TestBot/1.0' }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -74,55 +74,55 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
     XML
   end
 
-  describe "#initialize" do
-    it "sets the name to austin_chronicle_combined" do
-      expect(scraper.name).to eq("austin_chronicle_combined")
+  describe '#initialize' do
+    it 'sets the name to austin_chronicle_combined' do
+      expect(scraper.name).to eq('austin_chronicle_combined')
     end
 
-    it "sets the base_url to the Austin Chronicle URL" do
-      expect(scraper.base_url).to eq("https://www.austinchronicle.com")
+    it 'sets the base_url to the Austin Chronicle URL' do
+      expect(scraper.base_url).to eq('https://www.austinchronicle.com')
     end
 
-    it "inherits from BaseScraper" do
+    it 'inherits from BaseScraper' do
       expect(scraper).to be_a(WeeklyLocalEvents::BaseScraper)
     end
   end
 
-  describe "#scrape" do
-    context "when HTML scraper succeeds" do
-      let(:empty_html) { "<html><body></body></html>" }
+  describe '#scrape' do
+    context 'when HTML scraper succeeds' do
+      let(:empty_html) { '<html><body></body></html>' }
 
       before do
         # Stub page 2+ to return empty (scraping stops after first page)
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}&page=\d+})
-          .to_return(status: 200, body: empty_html, headers: { "Content-Type" => "text/html" })
+          .to_return(status: 200, body: empty_html, headers: { 'Content-Type' => 'text/html' })
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}$})
-          .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+          .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
         # Stub RSS to prevent fallback from attempting real network call
-        stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
-          .to_return(status: 200, body: sample_rss, headers: { "Content-Type" => "application/rss+xml" })
+        stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
+          .to_return(status: 200, body: sample_rss, headers: { 'Content-Type' => 'application/rss+xml' })
       end
 
-      it "uses HTML results and skips RSS" do
+      it 'uses HTML results and skips RSS' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events.size).to eq(1)
-        expect(events[0].title).to eq("Live Jazz Night")
-        expect(events[0].source).to eq("austin_chronicle")
+        expect(events[0].title).to eq('Live Jazz Night')
+        expect(events[0].source).to eq('austin_chronicle')
       end
 
-      it "returns events with correct venue" do
+      it 'returns events with correct venue' do
         events = scraper_with_range.scrape
-        expect(events[0].venue.name).to eq("The Continental Club")
+        expect(events[0].venue.name).to eq('The Continental Club')
       end
 
-      it "returns events with correct price" do
+      it 'returns events with correct price' do
         events = scraper_with_range.scrape
-        expect(events[0].price).to eq("$15")
+        expect(events[0].price).to eq('$15')
       end
     end
 
-    context "when HTML scraper fails" do
+    context 'when HTML scraper fails' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_raise(Errno::ECONNREFUSED)
@@ -130,42 +130,42 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
         allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
-      it "falls back to RSS" do
+      it 'falls back to RSS' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events.size).to eq(1)
-        expect(events[0].title).to eq("Live Jazz Night at Continental Club")
-        expect(events[0].source).to eq("austin_chronicle_rss")
+        expect(events[0].title).to eq('Live Jazz Night at Continental Club')
+        expect(events[0].source).to eq('austin_chronicle_rss')
       end
 
-      it "sets venue to placeholder for RSS events" do
+      it 'sets venue to placeholder for RSS events' do
         events = scraper_with_range.scrape
-        expect(events[0].venue.name).to eq("The Austin Chronicle (RSS)")
+        expect(events[0].venue.name).to eq('The Austin Chronicle (RSS)')
       end
 
-      it "sets price to nil for RSS events" do
+      it 'sets price to nil for RSS events' do
         events = scraper_with_range.scrape
-        expect(events[0].price).to eq("")
+        expect(events[0].price).to eq('')
       end
     end
 
-    context "when HTML scraper returns no events" do
+    context 'when HTML scraper returns no events' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-          .to_return(status: 200, body: "<html><body></body></html>", headers: { "Content-Type" => "text/html" })
+          .to_return(status: 200, body: '<html><body></body></html>', headers: { 'Content-Type' => 'text/html' })
         # Stub fetch_raw on the RSS scraper class
         allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
-      it "falls back to RSS" do
+      it 'falls back to RSS' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events.size).to eq(1)
-        expect(events[0].source).to eq("austin_chronicle_rss")
+        expect(events[0].source).to eq('austin_chronicle_rss')
       end
     end
 
-    context "when both HTML and RSS fail" do
+    context 'when both HTML and RSS fail' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_raise(Errno::ECONNREFUSED)
@@ -173,14 +173,14 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
         allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_raise(Errno::ECONNREFUSED)
       end
 
-      it "returns empty array" do
+      it 'returns empty array' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events).to be_empty
       end
     end
 
-    context "when HTML scraper raises HTTP 404" do
+    context 'when HTML scraper raises HTTP 404' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 404)
@@ -188,15 +188,15 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
         allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
-      it "falls back to RSS" do
+      it 'falls back to RSS' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events.size).to eq(1)
-        expect(events[0].source).to eq("austin_chronicle_rss")
+        expect(events[0].source).to eq('austin_chronicle_rss')
       end
     end
 
-    context "when HTML scraper raises HTTP 429" do
+    context 'when HTML scraper raises HTTP 429' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 429)
@@ -204,23 +204,23 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
         allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
-      it "falls back to RSS" do
+      it 'falls back to RSS' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events.size).to eq(1)
-        expect(events[0].source).to eq("austin_chronicle_rss")
+        expect(events[0].source).to eq('austin_chronicle_rss')
       end
     end
 
-    context "when both scrapers return no events" do
+    context 'when both scrapers return no events' do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-          .to_return(status: 200, body: "<html><body></body></html>")
+          .to_return(status: 200, body: '<html><body></body></html>')
         # Stub fetch_raw to return empty RSS
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return("<rss><channel><title>Empty</title></channel></rss>")
+        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return('<rss><channel><title>Empty</title></channel></rss>')
       end
 
-      it "returns empty array" do
+      it 'returns empty array' do
         events = scraper_with_range.scrape
         expect(events).to be_an(Array)
         expect(events).to be_empty
@@ -228,34 +228,34 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
     end
   end
 
-  describe "shared event schema" do
+  describe 'shared event schema' do
     before do
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-        .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
       # Stub fetch_raw on the RSS scraper class for fallback tests
       allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
     end
 
-    it "HTML and RSS events share the same Event class" do
+    it 'HTML and RSS events share the same Event class' do
       # HTML events
       html_events = scraper_with_range.scrape
       expect(html_events.first).to be_a(WeeklyLocalEvents::Event)
 
       # RSS events (trigger fallback by making HTML return empty)
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-        .to_return(status: 200, body: "<html><body></body></html>")
+        .to_return(status: 200, body: '<html><body></body></html>')
       rss_events = scraper_with_range.scrape
       expect(rss_events.first).to be_a(WeeklyLocalEvents::Event)
     end
 
-    it "both event types have consistent attributes" do
+    it 'both event types have consistent attributes' do
       # HTML event
       html_events = scraper_with_range.scrape
       html_event = html_events.first
 
       # Reset stubs for RSS
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-        .to_return(status: 200, body: "<html><body></body></html>")
+        .to_return(status: 200, body: '<html><body></body></html>')
       rss_events = scraper_with_range.scrape
       rss_event = rss_events.first
 
@@ -268,14 +268,14 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       expect(rss_event).to be_valid
     end
 
-    it "both event types can be serialized to hash" do
+    it 'both event types can be serialized to hash' do
       # HTML event
       html_events = scraper_with_range.scrape
       html_hash = html_events.first.to_hash
 
       # RSS event
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
-        .to_return(status: 200, body: "<html><body></body></html>")
+        .to_return(status: 200, body: '<html><body></body></html>')
       rss_events = scraper_with_range.scrape
       rss_hash = rss_events.first.to_hash
 
@@ -284,7 +284,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
     end
   end
 
-  describe "pagination" do
+  describe 'pagination' do
     let(:sample_html_page2) do
       <<~HTML
         <li class="fdn-pres-item uk-child-width-1-1@show-grid">
@@ -309,17 +309,17 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       HTML
     end
 
-    it "scrapes multiple pages from HTML" do
+    it 'scrapes multiple pages from HTML' do
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}$})
-        .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}&page=2})
-        .to_return(status: 200, body: sample_html_page2, headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: sample_html_page2, headers: { 'Content-Type' => 'text/html' })
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}&page=3})
-        .to_return(status: 200, body: "<html><body></body></html>", headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: '<html><body></body></html>', headers: { 'Content-Type' => 'text/html' })
 
       events = scraper_with_range.scrape
       expect(events.size).to eq(2)
-      expect(events.map(&:title)).to include("Live Jazz Night", "Second Event")
+      expect(events.map(&:title)).to include('Live Jazz Night', 'Second Event')
     end
   end
 end

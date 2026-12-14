@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "spec_helper"
-require "webmock/rspec"
-require "weekly_local_events/scrapers/do512_scraper"
+require 'spec_helper'
+require 'webmock/rspec'
+require 'weekly_local_events/scrapers/do512_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
   subject(:scraper) { described_class.new(config) }
@@ -10,8 +10,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
   let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
-    { name: "do512", base_url: "https://www.do512.com",
-      date_range: date_range, user_agent: "TestBot/1.0", rate_limit_delay: 0.1, pages: 2 }
+    { name: 'do512', base_url: 'https://www.do512.com',
+      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0.1, pages: 2 }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -71,80 +71,80 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     HTML
   end
 
-  describe "#initialize" do
-    it "sets the name to do512" do
-      expect(scraper.name).to eq("do512")
+  describe '#initialize' do
+    it 'sets the name to do512' do
+      expect(scraper.name).to eq('do512')
     end
 
-    it "sets the base_url to the Do512 URL" do
-      expect(scraper.base_url).to eq("https://www.do512.com")
+    it 'sets the base_url to the Do512 URL' do
+      expect(scraper.base_url).to eq('https://www.do512.com')
     end
 
-    it "sets a proper user agent" do
+    it 'sets a proper user agent' do
       expect(scraper.user_agent).to be_a(String)
       expect(scraper.user_agent.length).to be > 10
     end
 
-    it "sets rate_limit_delay to 6.0 (~10 req/min)" do
+    it 'sets rate_limit_delay to 6.0 (~10 req/min)' do
       expect(scraper.rate_limit_delay).to eq(6.0)
     end
 
-    it "inherits from BaseScraper" do
+    it 'inherits from BaseScraper' do
       expect(scraper).to be_a(WeeklyLocalEvents::BaseScraper)
     end
   end
 
-  describe "#parse_response" do
-    it "parses event listings from HTML" do
+  describe '#parse_response' do
+    it 'parses event listings from HTML' do
       events = scraper.parse_response(sample_html)
       expect(events).to be_an(Array)
       expect(events.size).to eq(1)
     end
 
-    it "extracts title from event listings" do
+    it 'extracts title from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].title).to eq("Diles que no me maten")
+      expect(events[0].title).to eq('Diles que no me maten')
     end
 
-    it "extracts date from event listings" do
+    it 'extracts date from event listings' do
       events = scraper.parse_response(sample_html)
       expect(events[0].date).to eq(Date.new(2026, 11, 25))
     end
 
-    it "extracts time from event listings" do
+    it 'extracts time from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].time).to eq("19:00")
+      expect(events[0].time).to eq('19:00')
     end
 
-    it "extracts venue from event listings" do
+    it 'extracts venue from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].venue.name).to eq("29th Street Ballroom")
+      expect(events[0].venue.name).to eq('29th Street Ballroom')
     end
 
-    it "extracts URL from event listings" do
+    it 'extracts URL from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].url).to eq("https://www.do512.com/events/2026/11/25/diles-que-no-me-maten-tickets")
+      expect(events[0].url).to eq('https://www.do512.com/events/2026/11/25/diles-que-no-me-maten-tickets')
     end
 
-    it "extracts description from byline" do
+    it 'extracts description from byline' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].description).to eq("Resound Presents:")
+      expect(events[0].description).to eq('Resound Presents:')
     end
 
-    it "handles free events" do
+    it 'handles free events' do
       events = scraper.parse_response(sample_html_free)
-      expect(events[0].price).to eq("Free")
+      expect(events[0].price).to eq('Free')
       expect(events[0].price_cents).to eq(0)
     end
 
-    it "parses multiple events" do
+    it 'parses multiple events' do
       events = scraper.parse_response(sample_html_multiple)
       expect(events.size).to eq(2)
-      expect(events[0].title).to eq("Event One")
-      expect(events[1].title).to eq("Event Two")
+      expect(events[0].title).to eq('Event One')
+      expect(events[1].title).to eq('Event Two')
     end
 
-    it "handles missing time gracefully" do
+    it 'handles missing time gracefully' do
       html_no_time = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/no-time">
           <a href="/events/2026/11/25/no-time" class="ds-listing-event-title url summary">
@@ -155,10 +155,10 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       HTML
       events = scraper.parse_response(html_no_time)
       expect(events.size).to eq(1)
-      expect(events[0].title).to eq("No Time Event")
+      expect(events[0].title).to eq('No Time Event')
     end
 
-    it "handles missing venue gracefully" do
+    it 'handles missing venue gracefully' do
       html_no_venue = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/no-venue">
           <a href="/events/2026/11/25/no-venue" class="ds-listing-event-title url summary">
@@ -169,21 +169,21 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       HTML
       events = scraper.parse_response(html_no_venue)
       expect(events.size).to eq(1)
-      expect(events[0].title).to eq("No Venue Event")
+      expect(events[0].title).to eq('No Venue Event')
       expect(events[0].venue).to be_nil
     end
 
-    it "returns empty array for empty HTML" do
-      events = scraper.parse_response("<html><body></body></html>")
+    it 'returns empty array for empty HTML' do
+      events = scraper.parse_response('<html><body></body></html>')
       expect(events).to be_empty
     end
 
-    it "returns empty array for nil input" do
+    it 'returns empty array for nil input' do
       events = scraper.parse_response(nil)
       expect(events).to be_empty
     end
 
-    it "skips events without a title" do
+    it 'skips events without a title' do
       html_no_title = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/no-title">
           <div class="ds-venue-name"><a><span itemprop="name">Some Venue</span></a></div>
@@ -194,17 +194,17 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe "#events" do
-    it "returns an array of Event objects" do
+  describe '#events' do
+    it 'returns an array of Event objects' do
       stub_request(:get, %r{https://www\.do512\.com/events})
-        .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
 
-    it "handles network failures gracefully" do
+    it 'handles network failures gracefully' do
       stub_request(:get, %r{https://www\.do512\.com/events})
         .to_raise(Errno::ECONNREFUSED)
 
@@ -213,7 +213,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 404 gracefully" do
+    it 'handles HTTP 404 gracefully' do
       stub_request(:get, %r{https://www\.do512\.com/events})
         .to_return(status: 404)
 
@@ -222,7 +222,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 429 (rate limit) gracefully" do
+    it 'handles HTTP 429 (rate limit) gracefully' do
       stub_request(:get, %r{https://www\.do512\.com/events})
         .to_return(status: 429)
 
@@ -232,64 +232,64 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe "#build_events_url" do
-    it "builds correct URL for page 1" do
+  describe '#build_events_url' do
+    it 'builds correct URL for page 1' do
       url = scraper.send(:build_events_url, 1)
-      expect(url).to eq("https://www.do512.com/events")
+      expect(url).to eq('https://www.do512.com/events')
     end
 
-    it "adds page parameter for pagination" do
+    it 'adds page parameter for pagination' do
       url = scraper.send(:build_events_url, 3)
-      expect(url).to eq("https://www.do512.com/events/?page=3")
+      expect(url).to eq('https://www.do512.com/events/?page=3')
     end
   end
 
-  describe "#normalize_price" do
-    it "handles free events" do
-      expect(scraper.normalize_price("Free")).to eq(0)
-      expect(scraper.normalize_price("FREE")).to eq(0)
+  describe '#normalize_price' do
+    it 'handles free events' do
+      expect(scraper.normalize_price('Free')).to eq(0)
+      expect(scraper.normalize_price('FREE')).to eq(0)
     end
 
-    it "handles simple prices" do
-      expect(scraper.normalize_price("$15")).to eq(1500)
-      expect(scraper.normalize_price("10")).to eq(1000)
-    end
-  end
-
-  describe "#normalize_time" do
-    it "converts 12h to 24h format" do
-      expect(scraper.normalize_time("7:00 PM")).to eq("19:00")
-      expect(scraper.normalize_time("3:00 PM")).to eq("15:00")
-    end
-
-    it "handles midnight and noon" do
-      expect(scraper.normalize_time("12:00 AM")).to eq("00:00")
-      expect(scraper.normalize_time("12:00 PM")).to eq("12:00")
+    it 'handles simple prices' do
+      expect(scraper.normalize_price('$15')).to eq(1500)
+      expect(scraper.normalize_price('10')).to eq(1000)
     end
   end
 
-  describe "#extract_category" do
-    it "extracts category from card class" do
+  describe '#normalize_time' do
+    it 'converts 12h to 24h format' do
+      expect(scraper.normalize_time('7:00 PM')).to eq('19:00')
+      expect(scraper.normalize_time('3:00 PM')).to eq('15:00')
+    end
+
+    it 'handles midnight and noon' do
+      expect(scraper.normalize_time('12:00 AM')).to eq('00:00')
+      expect(scraper.normalize_time('12:00 PM')).to eq('12:00')
+    end
+  end
+
+  describe '#extract_category' do
+    it 'extracts category from card class' do
       html = <<~HTML
         <div class="ds-listing event-card ds-event-category-live-music" data-permalink="/events/2026/11/25/test">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Test</span></a>
         </div>
       HTML
       events = scraper.parse_response(html)
-      expect(events[0].category).to eq("Live: Music")
+      expect(events[0].category).to eq('Live: Music')
     end
 
-    it "extracts variety-other category" do
+    it 'extracts variety-other category' do
       html = <<~HTML
         <div class="ds-listing event-card ds-event-category-variety-other" data-permalink="/events/2026/11/25/test">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Test</span></a>
         </div>
       HTML
       events = scraper.parse_response(html)
-      expect(events[0].category).to eq("Variety: Other")
+      expect(events[0].category).to eq('Variety: Other')
     end
 
-    it "returns nil for unknown category" do
+    it 'returns nil for unknown category' do
       html = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/test">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Test</span></a>
@@ -300,19 +300,19 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe "#extract_is_free" do
-    it "detects free events via banner" do
+  describe '#extract_is_free' do
+    it 'detects free events via banner' do
       events = scraper.parse_response(sample_html_free)
       expect(events[0].is_free).to be true
     end
 
-    it "detects paid events (no ticket container = free)" do
+    it 'detects paid events (no ticket container = free)' do
       # sample_html has no ticket container and no free banner
       events = scraper.parse_response(sample_html)
       expect(events[0].is_free).to be true
     end
 
-    it "detects paid events with ticket container" do
+    it 'detects paid events with ticket container' do
       html = <<~HTML
         <div class="ds-listing event-card ds-event-category-live-music" data-permalink="/events/2026/11/25/paid">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Paid Event</span></a>
@@ -326,8 +326,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe "#extract_sold_out" do
-    it "detects sold out events" do
+  describe '#extract_sold_out' do
+    it 'detects sold out events' do
       html = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/soldout">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Sold Out</span></a>
@@ -340,14 +340,14 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       expect(events[0].sold_out).to be true
     end
 
-    it "does not confuse free banner with sold out" do
+    it 'does not confuse free banner with sold out' do
       events = scraper.parse_response(sample_html_free)
       expect(events[0].sold_out).to be false
     end
   end
 
-  describe "#extract_buy_url" do
-    it "extracts ticket URL from button" do
+  describe '#extract_buy_url' do
+    it 'extracts ticket URL from button' do
       html = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/buy-test">
           <a class="ds-listing-event-title"><span class="ds-listing-event-title-text">Buy Test</span></a>
@@ -357,20 +357,20 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
         </div>
       HTML
       events = scraper.parse_response(html)
-      expect(events[0].buy_url).to eq("https://cotaland.com/test-event")
+      expect(events[0].buy_url).to eq('https://cotaland.com/test-event')
     end
 
-    it "returns nil for free events without ticket container" do
+    it 'returns nil for free events without ticket container' do
       events = scraper.parse_response(sample_html_free)
       expect(events[0].buy_url).to be_nil
     end
   end
 
-  describe "#export_jsonl" do
-    it "exports events to JSONL file" do
+  describe '#export_jsonl' do
+    it 'exports events to JSONL file' do
       events = scraper.parse_response(sample_html)
       scraper.instance_variable_set(:@events, events)
-      path = "/tmp/test_do512_export.jsonl"
+      path = '/tmp/test_do512_export.jsonl'
       File.delete(path) if File.exist?(path)
 
       count = scraper.export_jsonl(path)
@@ -379,15 +379,15 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
 
       content = File.read(path)
       expect(content.lines.count).to eq(1)
-      expect(JSON.parse(content.lines.first)["title"]).to eq("Diles que no me maten")
+      expect(JSON.parse(content.lines.first)['title']).to eq('Diles que no me maten')
 
       File.delete(path)
     end
 
-    it "creates parent directories" do
+    it 'creates parent directories' do
       events = scraper.parse_response(sample_html)
       scraper.instance_variable_set(:@events, events)
-      path = "/tmp/test_do512_nested/dir/export.jsonl"
+      path = '/tmp/test_do512_nested/dir/export.jsonl'
       File.delete(path) if File.exist?(path)
       FileUtils.rm_rf(File.dirname(path)) if File.exist?(File.dirname(path))
 

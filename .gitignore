@@ -36,6 +36,7 @@ logs/
 .env
 .env.local
 .env.*.local
+.qwen/
 
 # Specs (fixtures are committed test data; only ignore local config files)
 spec/fixtures/*.yml

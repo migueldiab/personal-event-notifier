@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "active_support/all"
+require 'active_support/all'
 
 module WeeklyLocalEvents
   # Main orchestrator for the WeeklyLocalEvents pipeline.
@@ -83,8 +83,8 @@ module WeeklyLocalEvents
       response = notifier.notify(events)
 
       if response.nil?
-        log_error "Notification skipped: notifications are not configured"
-        NotificationResult.new(success: false, events_sent: 0, error: "notifications not configured")
+        log_error 'Notification skipped: notifications are not configured'
+        NotificationResult.new(success: false, events_sent: 0, error: 'notifications not configured')
       elsif !response.success?
         log_error "Notification failed: #{response.error}"
         NotificationResult.new(success: false, events_sent: 0, error: response.error)

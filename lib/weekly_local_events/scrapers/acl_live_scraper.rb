@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "json"
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'json'
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -22,27 +22,27 @@ module WeeklyLocalEvents
     #   <span class="event-venue">ACL Live at The Moody Theater</span>
     #   <a href="/event/2026-11-27-title-at-8-pm">Get Tickets</a>
     class ACLLiveScraper < BaseScraper
-      BASE_URL = "https://www.acllive.com".freeze
-      EVENTS_PATH = "/events".freeze
-      VENUE_NAME = "ACL Live at The Moody Theater".freeze
+      BASE_URL = 'https://www.acllive.com'
+      EVENTS_PATH = '/events'
+      VENUE_NAME = 'ACL Live at The Moody Theater'
       EVENTS_PER_PAGE = 12
       MAX_PAGES = 10
-      AJAX_QUERY = "category=0&venue=0&team=0&exclude=&per_page=12&came_from_page=event-list-page".freeze
+      AJAX_QUERY = 'category=0&venue=0&team=0&exclude=&per_page=12&came_from_page=event-list-page'
       VENUE_NAMES = {
-        "2" => "ACL Live at The Moody Theater",
-        "3" => "ACL Live at 3TEN",
-        "4" => "Austin PBS Tapings",
+        '2' => 'ACL Live at The Moody Theater',
+        '3' => 'ACL Live at 3TEN',
+        '4' => 'Austin PBS Tapings'
       }.freeze
       VENUE_CATEGORIES = {
-        "2" => "ACL Live",
-        "3" => "3TEN ACL Live",
-        "4" => "Austin PBS Tapings",
+        '2' => 'ACL Live',
+        '3' => '3TEN ACL Live',
+        '4' => 'Austin PBS Tapings'
       }.freeze
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "acl_live"
+        cfg[:name] = 'acl_live'
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         cfg[:rate_limit_delay] = 3.0
@@ -87,6 +87,7 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def parse_response(html, fetch_details: false)
         return [] if html.nil?
+
         doc = html.is_a?(String) ? parse_html(html) : html
         events_from_doc(doc, fetch_details: fetch_details)
       end
@@ -136,16 +137,16 @@ module WeeklyLocalEvents
         events = []
 
         # Find date elements (e.g., <span class="event-date"> or similar)
-        date_elements = doc.css("span.event-date, span.date, h1.event-date, .event-date")
+        date_elements = doc.css('span.event-date, span.date, h1.event-date, .event-date')
 
         # If no specific date elements found, look for any date-like text
         if date_elements.empty?
           # Try to find date patterns in heading or paragraph tags
-          doc.css("p, h2, h3, h4").each do |el|
+          doc.css('p, h2, h3, h4').each do |el|
             text = el.text.strip
             if text =~ /\A(\w{3,4}\s+\d{1,2},?\s+\d{4})\z/
               date_elements << el
-              date_elements.last[:date_str] = $1
+              date_elements.last[:date_str] = ::Regexp.last_match(1)
             end
           end
         end
@@ -205,15 +206,15 @@ module WeeklyLocalEvents
         end
 
         Event.from_hash({
-          title: title,
-          date: date || Date.today,
-          time: time,
-          venue: venue,
-          price: price,
-          url: url,
-          source: "acl_live",
-          description: description,
-        })
+                          title: title,
+                          date: date || Date.today,
+                          time: time,
+                          venue: venue,
+                          price: price,
+                          url: url,
+                          source: 'acl_live',
+                          description: description
+                        })
       rescue EventParseError
         nil
       end
@@ -224,11 +225,11 @@ module WeeklyLocalEvents
       # @return [String]
       def extract_title(node)
         # Look for h3 tag
-        h3 = node.at_css("h3")
+        h3 = node.at_css('h3')
         return h3.text.strip if h3
 
         # Look for the main title element
-        title = node.at_css("h1, h2, .event-title, .title")
+        title = node.at_css('h1, h2, .event-title, .title')
         return title.text.strip if title
 
         # Fallback: look for text that looks like a title
@@ -241,7 +242,7 @@ module WeeklyLocalEvents
           return line if line.length > 3
         end
 
-        ""
+        ''
       end
 
       # Extract the venue from a node.
@@ -250,7 +251,7 @@ module WeeklyLocalEvents
       # @return [Venue, nil]
       def extract_venue(node)
         # Look for venue in h4 or span tags
-        venue_el = node.at_css("h4, .venue, .event-venue, span.event-venue")
+        venue_el = node.at_css('h4, .venue, .event-venue, span.event-venue')
         if venue_el
           name = venue_el.text.strip
           return Venue.from_hash(name: name) if name
@@ -259,7 +260,7 @@ module WeeklyLocalEvents
         # Look for "ACL Live at" pattern
         text = node.text
         if text =~ /ACL Live at (The Moody Theater|3TEN)/
-          return Venue.from_hash(name: "ACL Live at #{$1}")
+          return Venue.from_hash(name: "ACL Live at #{::Regexp.last_match(1)}")
         end
 
         # Default venue
@@ -272,20 +273,18 @@ module WeeklyLocalEvents
       # @return [String, nil]
       def extract_time(node)
         # Look for time in span or time tags
-        time_el = node.at_css("span.event-time, .time, .event-time, time")
+        time_el = node.at_css('span.event-time, .time, .event-time, time')
         return nil unless time_el
 
         text = time_el.text.strip
         return nil if text.empty?
 
         # Try to parse the time
-        if text =~ /(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm))/i
-          return normalize_time($1.strip)
-        end
+        return normalize_time(::Regexp.last_match(1).strip) if text =~ /(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm))/i
 
         # Look for "at 8 PM" pattern in the node text
         if node.text =~ /at\s+(\d{1,2}(?::\d{2})?\s*(?:AM|PM|am|pm))/i
-          return normalize_time($1.strip)
+          return normalize_time(::Regexp.last_match(1).strip)
         end
 
         nil
@@ -300,16 +299,14 @@ module WeeklyLocalEvents
         link_el = node.at_css("a[href*='/event/'], .get-tickets, a.get-tickets")
         return nil unless link_el
 
-        href = link_el["href"]
+        href = link_el['href']
         return nil unless href
 
         # Resolve relative URLs
-        if href.start_with?("/")
+        if href.start_with?('/')
           "#{BASE_URL}#{href}"
-        elsif href.start_with?("http://", "https://")
+        elsif href.start_with?('http://', 'https://')
           href
-        else
-          nil
         end
       end
 
@@ -333,7 +330,7 @@ module WeeklyLocalEvents
         # Find all date positions
         positions = []
         text.each_line do |line|
-          if match = line.match(date_pattern)
+          if (match = line.match(date_pattern))
             positions << { line: line.strip, date_str: match[1], index: text.index(match[1]) }
           end
         end
@@ -371,13 +368,13 @@ module WeeklyLocalEvents
         # URL is not available in text-only extraction
         # (it's inside <a href="..."> tags which get stripped)
         Event.from_hash({
-          title: title,
-          date: date || Date.today,
-          time: time,
-          venue: venue,
-          url: nil,
-          source: "acl_live",
-        })
+                          title: title,
+                          date: date || Date.today,
+                          time: time,
+                          venue: venue,
+                          url: nil,
+                          source: 'acl_live'
+                        })
       rescue EventParseError
         nil
       end
@@ -390,16 +387,17 @@ module WeeklyLocalEvents
         lines = text.lines.map(&:strip).reject(&:empty?)
 
         lines.each do |line|
-          next if line =~ /\A\w{3,4}\s+\d{1,2},?\s+\d{4}\z/  # date pattern
-          next if line =~ /\AACL Live at/i  # venue pattern
+          next if line =~ /\A\w{3,4}\s+\d{1,2},?\s+\d{4}\z/ # date pattern
+          next if line =~ /\AACL Live at/i # venue pattern
           next if line =~ /\A(3TEN|Address|Contact|Get Tickets|Showtimes)\b/i
-          next if line =~ /\d{1,2}:\d{2}\s*(?:AM|PM)/i  # time pattern
-          next if line =~ /\A\d{4}-\d{2}-\d{2}-/  # URL-like pattern
-          next if line.length < 3  # too short to be a title
+          next if line =~ /\d{1,2}:\d{2}\s*(?:AM|PM)/i # time pattern
+          next if line =~ /\A\d{4}-\d{2}-\d{2}-/ # URL-like pattern
+          next if line.length < 3 # too short to be a title
+
           return line
         end
 
-        ""
+        ''
       end
 
       # Extract the venue from text content.
@@ -408,7 +406,7 @@ module WeeklyLocalEvents
       # @return [Venue, nil]
       def extract_venue_from_text(text)
         if text =~ /ACL Live at (The Moody Theater|3TEN)/
-          return Venue.from_hash(name: "ACL Live at #{$1}")
+          return Venue.from_hash(name: "ACL Live at #{::Regexp.last_match(1)}")
         end
 
         Venue.from_hash(name: VENUE_NAME)
@@ -421,13 +419,13 @@ module WeeklyLocalEvents
       def extract_time_from_text(text)
         # Look for time patterns in the text
         if text =~ /(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm))/i
-          time_str = $1.strip
+          time_str = ::Regexp.last_match(1).strip
           return normalize_time(time_str)
         end
 
         # Look for "at 8 PM" pattern
         if text =~ /at\s+(\d{1,2}(?::\d{2})?\s*(?:AM|PM|am|pm))/i
-          time_str = $1.strip
+          time_str = ::Regexp.last_match(1).strip
           return normalize_time(time_str)
         end
 
@@ -455,11 +453,13 @@ module WeeklyLocalEvents
       # @param doc [Nokogiri::HTML::Document]
       # @return [String, nil]
       def extract_description_from_page(doc)
-        paragraphs = doc.css("p")
+        paragraphs = doc.css('p')
         paragraphs.each do |p|
           text = p.text.strip
           next if text.empty?
-          next if text =~ /\A(3TEN|Address|Contact|Get Tickets|Showtimes|On Sale|Get Tickets|Directions|Parking|Seating Chart)\b/i
+          if text =~ /\A(3TEN|Address|Contact|Get Tickets|Showtimes|On Sale|Get Tickets|Directions|Parking|Seating Chart)\b/i
+            next
+          end
           return text if text.length > 20
         end
 
@@ -496,7 +496,7 @@ module WeeklyLocalEvents
         doc.text.each_line do |line|
           text = line.strip
           price_patterns.each do |pattern|
-            return $&.strip if text =~ pattern
+            return ::Regexp.last_match(0).strip if text =~ pattern
           end
         end
 
@@ -520,13 +520,13 @@ module WeeklyLocalEvents
         url = ajax_url(offset)
         response = http_get(
           url,
-          "Accept" => "application/json",
-          "X-Requested-With" => "XMLHttpRequest",
+          'Accept' => 'application/json',
+          'X-Requested-With' => 'XMLHttpRequest'
         )
         return nil unless response.is_a?(Net::HTTPSuccess)
 
         payload = JSON.parse(response.body.to_s)
-        payload.is_a?(String) ? payload : ""
+        payload.is_a?(String) ? payload : ''
       rescue JSON::ParserError => e
         log_warn "Invalid AJAX response from #{url}: #{e.message}"
         nil
@@ -555,16 +555,16 @@ module WeeklyLocalEvents
       # Parse the server-rendered cards used by the live /events page and the
       # AJAX fragments. Verified against the 2026-11-27 capture.
       def events_from_live_cards(doc, fetch_details: false)
-        doc.css("div.eventItem.entry").filter_map do |card|
+        doc.css('div.eventItem.entry').filter_map do |card|
           # The search overlay ships a Vue <template> carrying the same classes.
-          next if card.ancestors.any? { |ancestor| ancestor.name == "template" }
+          next if card.ancestors.any? { |ancestor| ancestor.name == 'template' }
 
           parse_live_card(card, fetch_details: fetch_details)
         end
       end
 
       def parse_live_card(card, fetch_details: false)
-        title = card.at_css("h3.title a")&.text.to_s.strip
+        title = card.at_css('h3.title a')&.text.to_s.strip
         url = live_url(card)
         return nil if title.to_s.empty? || url.empty?
 
@@ -579,36 +579,36 @@ module WeeklyLocalEvents
         end
 
         Event.from_hash({
-          title: title,
-          date: date,
-          time: time_from_slug(url),
-          venue: live_venue(card),
-          price: price,
-          url: url,
-          source: "acl_live",
-          category: VENUE_CATEGORIES[card["data-venue"].to_s],
-          description: description,
-        })
+                          title: title,
+                          date: date,
+                          time: time_from_slug(url),
+                          venue: live_venue(card),
+                          price: price,
+                          url: url,
+                          source: 'acl_live',
+                          category: VENUE_CATEGORIES[card['data-venue'].to_s],
+                          description: description
+                        })
       rescue EventParseError
         nil
       end
 
       def live_url(card)
-        href = card.at_css("h3.title a[href]")&.[]("href").to_s
-        return "" if href.empty? || href.start_with?("{{")
+        href = card.at_css('h3.title a[href]')&.[]('href').to_s
+        return '' if href.empty? || href.start_with?('{{')
 
-        href.start_with?("/") ? "#{BASE_URL}#{href}" : href
+        href.start_with?('/') ? "#{BASE_URL}#{href}" : href
       end
 
       def live_date(card)
-        raw = card.at_css(".date .m-date__singleDate")&.text.to_s.gsub(/\s+/, " ").strip
+        raw = card.at_css('.date .m-date__singleDate')&.text.to_s.gsub(/\s+/, ' ').strip
         slug_date = live_url(card)[%r{/event/(\d{4}-\d{2}-\d{2})-}, 1].to_s
         normalize_date(raw) || normalize_date(slug_date)
       end
 
       def live_venue(card)
-        name = card.at_css(".info .location")&.text.to_s.gsub(/\s+/, " ").strip
-        name = VENUE_NAMES[card["data-venue"].to_s].to_s if name.empty? || name.start_with?("{{")
+        name = card.at_css('.info .location')&.text.to_s.gsub(/\s+/, ' ').strip
+        name = VENUE_NAMES[card['data-venue'].to_s].to_s if name.empty? || name.start_with?('{{')
         Venue.from_hash(name: name.empty? ? VENUE_NAME : name)
       end
 
@@ -621,9 +621,9 @@ module WeeklyLocalEvents
         hour = match[1].to_i
         minutes = match[2].to_i
         period = match[3].upcase
-        hour = 0 if hour == 12 && period == "AM"
-        hour += 12 if period == "PM" && hour != 12
-        format("%02d:%02d", hour, minutes)
+        hour = 0 if hour == 12 && period == 'AM'
+        hour += 12 if period == 'PM' && hour != 12
+        format('%02d:%02d', hour, minutes)
       end
     end
   end
