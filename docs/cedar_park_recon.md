@@ -9,8 +9,15 @@ capture a real fixture.
 > elements" finding recorded below applies **only to the 2023 archived copy**
 > of that feed. The HTML/API findings below remain valid for those paths, but
 > the Wayback HTML fixture is now **fallback only**, not the primary source.
-> The primary implementation is `CedarParkRssScraper` plus the recorded cassette
+> The recorded cassette is
 > `spec/fixtures/vcr_cassettes/cedar_park_calendar_rss.yml`.
+>
+> **Update:** the authoritative default source is now `cedar_park`
+> (`CedarParkScraper`, in `Config::DEFAULTS[:sites]` and
+> `ScraperRegistry::DEFAULT_SCRAPERS`), reading the same feed through
+> `BaseScraper#http_get`. `CedarParkRssScraper` (`cedar_park_rss`) stays
+> registered for explicit opt-in only and is deliberately **not** a default,
+> so the default run never fetches the same feed twice.
 
 > **Registration (2026-11-27, t_7f3ee58a):** `CedarParkCalendarScraper` is
 > registered as `cedar_park_calendar` but gated by the opt-in config flag
@@ -158,8 +165,12 @@ for historical coverage only.
    — reuse the recovery ladder; reject HTTP-200 CAPTCHA/interstitial/redirect-stub bodies;
    record source URL + snapshot timestamp in a header comment for every captured fixture.
 4. **Register the Cedar Park RSS source in config and the scraper registry**
-   — **done:** `cedar_park_rss` is in `KNOWN_SCRAPERS`/`DEFAULT_SCRAPERS`; `visit_cedar_park`
-   remains separately enabled.
+   — **done, corrected:** `cedar_park_rss` is in `KNOWN_SCRAPERS` but deliberately
+   **not** in `DEFAULT_SCRAPERS` (nor in `Config::DEFAULTS[:sites]`), because the
+   authoritative `cedar_park` source reads the same feed and is in both default
+   lists; `cedar_park_rss` remains reachable via explicit opt-in only, so the
+   default run does not fetch the feed twice. `visit_cedar_park` remains
+   separately enabled.
 5. **Investigate an authorized live route for Cedar Park events**
    — **done (t_ca2d089e):** the public RSS feed is the authorized live route; a recorded
    cassette replaces the archived fixture for primary-source tests. `/iCalendar.aspx` and

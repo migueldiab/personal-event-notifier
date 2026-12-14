@@ -1,26 +1,46 @@
 # Weekly Local Events Monitor
 
-Automated monitoring system for high-interest cultural and social events (Oscars, Olympics, SXSW, etc.) with Telegram notifications.
+Ruby library and command-line tool that scrapes Austin-area event listings
+from several public sources, aggregates them, and can optionally send a
+Telegram digest. It is a plain Ruby project — there is no Rails app and no
+database. Scheduling (for example, running the CLI from cron) is up to you;
+the code itself contains no scheduler.
 
 ## Features
 
-- **Detection:** Identifies when major events are occurring.
-- **Smart Info:** Fetches broadcast (TV) and streaming information.
-- **Telegram Alerts:** Sends formatted notifications to your Telegram channel.
-- **Multi-source:** Aggregates from Austin Chronicle, Do512, Community Impact, Eventbrite, ACL Live, Stubbs's, Paramount Austin, Visit Cedar Park, and the City of Cedar Park's public RSS calendar (`cedar_park`).
-- **Weekly Digest:** Sunday 6PM CST as primary schedule; optional daily new-event alert (7AM CST) as secondary.
+- **Multi-source scraping:** Austin Chronicle, Do512, Community Impact,
+  Eventbrite (public Austin HTML, plus an opt-in authenticated API source —
+  see below), ACL Live, Stubb's, Paramount Austin, Visit Cedar Park, and the
+  City of Cedar Park's public RSS calendar (`cedar_park`, the authoritative
+  default Cedar Park source).
+- **Aggregation:** normalizes prices, deduplicates, filters by date range,
+  sorts by date, and enriches events (venue geocoding, category normalization).
+- **Telegram alerts (opt-in):** sends the aggregated digest via
+  `WeeklyLocalEvents::Notifier` when a run requests notification
+  (`bin/weekly_local_events --notify`).
 
 ## Pipeline
 
 ```
-Crawler Engine → Data Normalizer → Deduplication Layer → Notification Dispatcher
+Config → ScraperRegistry (active sources) → Scrapers → Aggregator (normalize prices, dedupe, date filter, sort, enrich) → Notifier (Telegram) → Summary
 ```
+
+A scraper failure is logged and does not stop the other sources. Notification
+is only sent when the run asks for it (`--notify` / `notify: true`); a dry run
+never sends.
+
+## Dependencies
+
+Direct gems only (see `Gemfile`): `activesupport` and `activemodel` (~> 7.2)
+are used directly — **no Rails**. Other runtime gems: `dotenv`, `httparty`,
+`nokogiri`, `pdf-reader`, `rake`, `tzinfo`. Test/development gems include
+RSpec, RuboCop, VCR/WebMock, FactoryBot, Faker, and SimpleCov.
 
 ## Installation
 
 ### Prerequisites
 
-- Ruby 3.0+
+- Ruby >= 3.0 (the `Gemfile` allows `>= 3.0`; RuboCop targets Ruby 3.3)
 - `bundler`
 
 ### Steps
@@ -32,27 +52,72 @@ bundle install
 
 ## Configuration
 
+Settings come from `~/.hermes/weekly_local_events/config.yml` (if present),
+with allowlisted environment variables overriding YAML values. The YAML files
+under `config/` in this repo are examples only and are not loaded. A normal
+`Config.new` also requires `notification_channel_id` and `telegram_bot_token`
+to be set (in YAML or via the environment); the library-only
+`Config.defaults_only` path waives that requirement.
+
 Copy `.env.example` to `.env` and fill in the values:
 
 ```bash
 cp .env.example .env
 ```
 
-### Environment Variables
+The CLIs `bin/weekly_local_events` and `bin/run` call
+`WeeklyLocalEvents::Config.load_env_file` **before** constructing `Config`
+(or `Application`, which constructs one), so the project-root `.env` is loaded
+with dotenv's non-overriding semantics (pre-existing environment values win).
+`Config#initialize` does **not** auto-load `.env` — library users who want it
+must call `Config.load_env_file` explicitly first.
 
-| Variable | Description |
-|----------|-------------|
-| `AUSTIN_EVENT_SITES` | Comma-separated list of event sites to scrape |
-| `NOTIFICATION_CHANNEL_ID` | Telegram channel ID (get from @getmyid_bot) |
-| `TELEGRAM_BOT_TOKEN` | Telegram bot token (get from @BotFather) |
-| `EVENTBRITE_PRIVATE_TOKEN` | Eventbrite private token (get from the API Keys page, optional) |
-| `EVENTBRITE_CLIENT_ID` | Eventbrite API key / OAuth client ID (optional) |
-| `EVENTBRITE_CLIENT_SECRET` | Eventbrite OAuth client secret (optional) |
-| `EVENTBRITE_REDIRECT_URI` | Registered OAuth redirect URI (default: `http://localhost:8080/oauth/redirect`) |
-| `EVENTBRITE_TEST_EVENT_ID` | Known event ID used by the smoke test |
-| `LOG_LEVEL` | `debug`, `info`, `warn`, `error`, or `fatal` (default: `info`) |
+### Environment variables (`Config::ENV_ALLOWLIST`)
+
+Only these variables are copied into `Config`; arbitrary environment
+variables are ignored. The two list variables are parsed as comma-separated
+(CSV) lists.
+
+| Variable | Config key | Description |
+|----------|------------|-------------|
+| `AUSTIN_EVENT_SITES` | `sites` | Comma-separated list of event sites to scrape (CSV) |
+| `ENABLED_SCRAPERS` | `enabled_scrapers` | Comma-separated list of active scraper names (CSV); overrides `sites` when set |
+| `NOTIFICATION_CHANNEL_ID` | `notification_channel_id` | Telegram channel ID (get from @getmyid_bot) |
+| `TELEGRAM_BOT_TOKEN` | `telegram_bot_token` | Telegram bot token (get from @BotFather) |
+| `LOG_LEVEL` | `log_level` | `debug`, `info`, `warn`, `error`, or `fatal` (default: `info`/`INFO`) |
+| `DATE_RANGE_DAYS` | `date_range_days` | Days ahead to keep events for (default: `7`) |
+| `REQUEST_TIMEOUT` | `request_timeout` | HTTP timeout in seconds (default: `30`) |
+| `REQUEST_DELAY` | `request_delay` | Delay between requests in seconds (default: `2`) |
+| `MAX_RETRIES` | `max_retries` | HTTP retry budget (default: `3`) |
+| `MAX_EVENTS_PER_BATCH` | `max_events_per_batch` | Maximum events per batch (default: `10`) |
+| `CACHED_FIXTURE_PATH` | `cached_fixture_path` | Path to a cached HTML/JSON/VCR fixture replayed when a live route is blocked |
+| `ENABLE_CEDAR_PARK_CALENDAR` | `enable_cedar_park_calendar` | `true` opts in to the archived-only `cedar_park_calendar` source (default: off) |
+| `EVENTBRITE_SOURCES_PATH` | `eventbrite_sources_path` | Path to a JSON file of Eventbrite API source entries for the opt-in `eventbrite_api` source |
+
+The Eventbrite **credential** variables are deliberately **not** in the
+allowlist; they are read explicitly by the Eventbrite gate/client (see the
+Eventbrite section below): `EVENTBRITE_PRIVATE_TOKEN`,
+`EVENTBRITE_CLIENT_ID`, `EVENTBRITE_CLIENT_SECRET`, plus the helper variables
+`EVENTBRITE_REDIRECT_URI` and `EVENTBRITE_TEST_EVENT_ID` used by the OAuth
+helper and `bin/eventbrite_smoke_test`. They still work when placed in `.env`,
+because the CLI loads `.env` into `ENV` before constructing `Config`.
 
 ### Scraper sources
+
+Defaults (verify in code: `Config::DEFAULTS[:sites]` and
+`ScraperRegistry::DEFAULT_SCRAPERS`):
+
+- `Config::DEFAULTS[:sites]` =
+  `austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park cedar_park`
+- `ScraperRegistry::DEFAULT_SCRAPERS` = the same six plus
+  `acl_live stubbss paramount_austin` (nine in total)
+
+How the active list is chosen: `Config` derives `enabled_scrapers` from the
+YAML/env `enabled_scrapers` if set, else `sites`, else
+`Config::DEFAULTS[:sites]`. `ScraperRegistry#active` likewise prefers
+`config.enabled_scrapers`, else `config.sites`, else `DEFAULT_SCRAPERS`
+(the no-config fallback). An **explicitly empty** source list is not the
+default — it returns all registered scrapers.
 
 The active source names are configured in the config file the loader actually reads,
 `~/.hermes/weekly_local_events/config.yml` (the YAML files under `config/` are examples
@@ -61,6 +126,7 @@ and are not loaded):
 ```yaml
 notification_channel_id: "-1004330304115"
 telegram_bot_token: "123456:ABC-DEF"
+# The ScraperRegistry::DEFAULT_SCRAPERS list:
 enabled_scrapers:
   - austin_chronicle
   - do512
@@ -70,30 +136,41 @@ enabled_scrapers:
   - stubbss
   - paramount_austin
   - visit_cedar_park
-  - cedar_park_rss
-  # Authoritative live Cedar Park route; HTML/API paths are Cloudflare-blocked.
+  # Authoritative live Cedar Park route (same public RSS feed as
+  # cedar_park_rss); the HTML/API paths are Cloudflare-blocked.
   - cedar_park
 # Optional offline fallback for Akamai-blocked sources:
 cached_fixture_path: ./spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml
+# Opt-ins (both OFF by default; see the sections below):
+# enable_cedar_park_calendar: true  # also list cedar_park_calendar above to run it
+# eventbrite_api also requires credentials + eventbrite_sources (YAML array)
+# or eventbrite_sources_path / EVENTBRITE_SOURCES_PATH (JSON file), AND
+# listing `eventbrite_api` in enabled_scrapers.
 ```
 
 | Source name | Site | Notes |
 |-------------|------|-------|
 | `austin_chronicle` | austinchronicle.com | HTML calendar |
 | `do512` | do512.com | HTML listings |
-| `community_impact` | communityimpact.com | Recorded HTML cassette |
-| `eventbrite_austin` | eventbrite.com | Requires `EVENTBRITE_PRIVATE_TOKEN` |
-| `acl_live` | acllive.com | PDF/HTML calendar |
+| `community_impact` | communityimpact.com | HTML calendar (JSON-LD) |
+| `eventbrite_austin` | eventbrite.com | Public HTML Austin listings; **no token required** |
+| `acl_live` | acllive.com | HTML events calendar |
 | `stubbss` | stubbs.net | HTML listings |
 | `paramount_austin` | paramountaustin.com | HTML listings |
 | `visit_cedar_park` | visitcedarparktexas.com | Simpleview JSON API; see caveat below |
-| `cedar_park_rss` | cedarparktexas.gov | Public CivicEngage RSS feed (alternate source) |
-| `cedar_park` | cedarparktexas.gov | Public CivicEngage RSS feed; primary live Cedar Park route; see caveat below |
+| `cedar_park` | cedarparktexas.gov | **Authoritative default.** Public CivicEngage RSS feed; see caveat below |
+| `cedar_park_rss` | cedarparktexas.gov | Registered, **not** a default: reads the same RSS feed as `cedar_park`. Explicit opt-in only — enabling both fetches the feed twice |
 | `cedar_park_calendar` | cedarparktexas.gov | **Opt-in, OFF by default.** Archived Wayback snapshot only; never live data |
+| `eventbrite_api` | eventbriteapi.com | **Opt-in, OFF by default.** Authenticated Eventbrite API v3; registered only with credentials + configured sources, and must be listed to run (see below) |
+| `austin_chronicle_rss`, `austin_chronicle_combined` | austinchronicle.com | Registered variants, not defaults; run only when explicitly listed |
 
-`cedar_park_rss` reads the city's unauthenticated feed at
+`cedar_park` is the authoritative default Cedar Park source; `cedar_park_rss`
+is registered but deliberately absent from both default lists, so the default
+run never fetches the same feed twice.
+
+When explicitly listed, `cedar_park_rss` reads the city's unauthenticated feed at
 <https://www.cedarparktexas.gov/RSSFeed.aspx?ModID=58&CID=All-calendar.xml>
-(HTTP 200, `text/xml`, 15 items, 30-second cache). Event dates and times come
+(HTTP 200, `text/xml`; recon observed 15 items and a 30-second cache). Event dates and times come
 from the feed's `calendarEvent` fields in `America/Chicago`; `<pubDate>` is only
 publication time. Every event carries an `eid:<id>` tag and a dedupe key
 `cedar_park_rss:<id>`; cancelled titles are tagged `cancelled`, and the feed has
@@ -128,7 +205,7 @@ Wayback HTML snapshot is historical fallback only, parsed by
 The network-free replay cassettes are
 `spec/fixtures/vcr_cassettes/cedar_park_calendar_rss.yml` (live feed) and
 `spec/fixtures/vcr_cassettes/cedar_park_events.yml` (archived HTML). To refresh
-them — the only command that performs live HTTP — run:
+them with the cassette-recording command, run:
 
 ```bash
 bundle exec ruby bin/record_vcr_cassettes
@@ -144,7 +221,7 @@ snapshot (`spec/fixtures/cedar_park_events.html`, captured 2026-02-07). The live
 `/calendar.aspx`, `/iCalendar.aspx` and `/api/...` paths on `cedarparktexas.gov`
 are Cloudflare-blocked, so there is **no proven live fetch path** for this
 source. Its events are historical and are **never presented as live/current** in
-the Sunday digest.
+the digest.
 
 Registration is gated by an opt-in flag that defaults to `false`:
 
@@ -159,7 +236,7 @@ enabled_scrapers:
 With the flag off (the default), the scraper is not registered at all, so
 adding `cedar_park_calendar` to `enabled_scrapers` alone has no effect — both
 steps are required. Use this only for deliberate historical-coverage runs; for
-normal weekly digests use the live `cedar_park` RSS source above. See
+normal digests use the live `cedar_park` RSS source above. See
 `docs/cedar_park_recon.md` for the full recon.
 
 ### Visit Cedar Park: Akamai and JS-shell caveat
@@ -172,16 +249,50 @@ as a block, never retries a 403, applies bounded `Retry-After` backoff to 429/50
 and falls back to a configured cached JSON file or VCR cassette rather than raising
 into the digest.
 
-To refresh the recorded response (the only command that performs live HTTP; the
+To refresh the recorded response with the cassette-recording command (the
 runtime token is fetched outside the cassette and redacted to `TOKEN_REDACTED`):
 
 ```bash
 bundle exec ruby bin/record_vcr_cassettes
 ```
 
-### Eventbrite API credentials
+### Eventbrite: two different sources
 
-The Eventbrite API requires an authenticated request on every call. To enable it:
+- **`eventbrite_austin` (default, public HTML):** scrapes the public Austin
+  listings pages on eventbrite.com. It needs **no token** and no Eventbrite
+  credentials at all.
+- **`eventbrite_api` (opt-in, authenticated API v3):** reads events through the
+  authenticated Eventbrite API v3 (`EventbriteApiScraper` →
+  `EventbriteScraper`). It is registered **only** when
+  `Config#eventbrite_api_enabled?` is true — usable credentials **and**
+  configured sources — and it runs only when also listed in `enabled_scrapers`
+  (or `sites`). Credentials alone do not enable it, and listing it without
+  credentials/sources has no effect.
+
+Credentials for the API source are read **explicitly** from the environment by
+the gate/client — they are not `Config::ENV_ALLOWLIST` keys (see above):
+`EVENTBRITE_PRIVATE_TOKEN`, or both `EVENTBRITE_CLIENT_ID` and
+`EVENTBRITE_CLIENT_SECRET`. Sources are configured either as an
+`eventbrite_sources` YAML array in `~/.hermes/weekly_local_events/config.yml`
+or as a JSON file pointed to by `eventbrite_sources_path` /
+`EVENTBRITE_SOURCES_PATH`. Entries are hashes such as
+`{"endpoint": "/v3/venues/<id>/events/"}` (organizer endpoints work the same
+way); pagination follows `?page=N`:
+
+```yaml
+# ~/.hermes/weekly_local_events/config.yml
+enabled_scrapers:
+  - eventbrite_api
+eventbrite_sources:
+  - endpoint: "/v3/venues/123456/events/"
+```
+
+```json
+// EVENTBRITE_SOURCES_PATH file
+[{"endpoint": "/v3/venues/123456/events/"}]
+```
+
+To get credentials for the API source:
 
 1. Log in at <https://www.eventbrite.com/platform/> and choose **Get a Free API Key**.
 2. On the [API Keys page](https://www.eventbrite.com/platform/api-keys/), copy the private token into `EVENTBRITE_PRIVATE_TOKEN` in `.env`. This is the simplest option for a single account.
@@ -202,11 +313,12 @@ Never commit `.env`; only `.env.example` belongs in source control.
 Scrapers that use `AntiBotFetcher` degrade gracefully behind bot walls. A 403,
 429 or an interstitial body (detected by content such as "Just a moment" or
 "Attention Required", even with HTTP 200) is logged as a warning and never
-raises into the pipeline. With no fixture configured the scraper returns no
+raises into the run. With no fixture configured the scraper returns no
 events for that page.
 
-To replay a previously captured page instead, set an absolute path in the
-config the loader actually reads — `~/.hermes/weekly_local_events/config.yml`:
+To replay a previously captured page instead, set `cached_fixture_path` in
+the config the loader actually reads — `~/.hermes/weekly_local_events/config.yml`
+(or the allowlisted `CACHED_FIXTURE_PATH` environment variable):
 
 ```yaml
 cached_fixture_path: ./spec/fixtures/cached_calendar_with_events.html
@@ -222,12 +334,25 @@ archive date — cached data is never presented as live.
 
 ### Main Entry Point
 
+`bin/weekly_local_events` loads the project `.env`, builds a `Config`, then
+runs scrape → aggregate → (notify only with `--notify`) → `Summary`. It exits
+non-zero on a configuration error, a failed requested notification, or when no
+events are found. Useful options: `--json`, `--notify`, `--dry-run`,
+`--days N`, and `--log-level LEVEL`; the `weekly_local_sites all|<name>`
+subcommand runs the active scrapers or one named scraper. `bin/run` is a
+minimal runner that loads `.env` and calls `Application#run` with defaults
+(no Telegram notification is sent).
+
 ```bash
-# Run the full pipeline
+# Run the full flow (no Telegram send unless --notify is given)
 bin/weekly_local_events
 
 # Or using bundle exec
 bundle exec ruby bin/weekly_local_events
+
+# Send the Telegram digest; dry-run never sends
+bin/weekly_local_events --notify --days 7
+bin/weekly_local_events --dry-run --json --days 14
 ```
 
 ### Rake Tasks
@@ -235,7 +360,7 @@ bundle exec ruby bin/weekly_local_events
 ```bash
 rake test      # Run all specs with documentation format
 rake lint      # Run RuboCop
-rake format    # Auto-fix RuboCop offenses
+rake format    # Auto-fix RuboCop offenses (safe correctors only: rubocop -a)
 rake           # Default: runs tests
 ```
 
@@ -259,12 +384,16 @@ rake lint
 rake format
 ```
 
+`.rubocop_todo.yml` now contains only per-file `Metrics/*` exclusions; there
+are no blanket disables in that file. Prefer refactoring over adding entries.
+
 ### Test Coverage
 
-Run with SimpleCov coverage:
+SimpleCov starts unconditionally in `spec/spec_helper.rb`, so coverage is
+collected on every spec run (report under `coverage/`):
 
 ```bash
-COVERAGE=1 rake test
+rake test
 ```
 
 ### Recorded HTTP responses (VCR)
@@ -274,7 +403,8 @@ Tests never call live sites. `spec/spec_helper.rb` configures VCR with
 `VCR::Errors::UnhandledHTTPRequestError` instead of reaching the network.
 
 Cassettes are committed under `spec/fixtures/vcr_cassettes/`. To record or
-refresh them — the only command that performs live HTTP — run:
+refresh them — `bin/record_vcr_cassettes` is the only live-HTTP command in the
+test tooling — run:
 
 ```bash
 bundle exec ruby bin/record_vcr_cassettes
@@ -286,31 +416,45 @@ feed the recorded HTML into the scraper's `parse_response`.
 ## Architecture
 
 ```
+lib/weekly_local_events.rb          # Entry point; defines WeeklyLocalEvents.run/config/…
 lib/weekly_local_events/
-├── core/              # Data models (Event, Config)
-├── pipeline/          # Crawler engine, normalizer
-├── notifications/     # Telegram dispatcher
-├── utils/             # Helpers (DateHelper)
-├── aggregator.rb      # Multi-source aggregation
-├── base_scraper.rb    # Base scraper class
-├── notifier.rb        # Notification interface
-├── scraper_registry.rb # Source registry
-├── venue.rb           # Venue model
-└── version.rb         # Gem version
+├── application.rb                  # Orchestrator: scrape → aggregate → notify → Summary
+├── config.rb                       # Config (YAML + ENV_ALLOWLIST; .env only via load_env_file)
+├── scraper_registry.rb             # Registered scrapers; active/defaults and opt-in gating
+├── aggregator.rb                   # Normalize prices, dedupe, date filter, sort, enrich
+├── notifier.rb                     # Telegram Notifier and TelegramResponse
+├── summary.rb                      # Run Summary (total, per-source tallies, events, notification)
+├── notification_result.rb          # Notification outcome value object
+├── event.rb, venue.rb              # Data models
+├── base_scraper.rb                 # Base scraper (HTTP, retries, rate limiting)
+├── anti_bot_fetcher.rb             # Bot-wall-tolerant fetch with cached-fixture fallback
+├── headless_browser_fetcher.rb     # Headless-browser fetch fallback
+├── archived_snapshot_fetcher.rb    # Archived (Wayback) snapshot validation/fetch
+├── rate_limiter.rb, event_store.rb # Throttling; structured event persistence (Eventbrite API runner)
+├── eventbrite_client.rb            # Eventbrite API v3 auth client (private token / OAuth code flow)
+├── eventbrite_api_client.rb        # Rate-limited Eventbrite API v3 client
+├── version.rb                      # Gem version
+├── scrapers/                       # One scraper class per source (incl. eventbrite_api,
+│                                   # eventbrite_austin, cedar_park, cedar_park_rss,
+│                                   # cedar_park_calendar, visit_cedar_park)
+└── utils/
+    └── date_helper.rb              # DateHelper class
 ```
 
 ## Project Structure
 
 ```
-bin/                  # Executable scripts
-config/               # Configuration files
-db/                   # Database migrations & seeds
-lib/                  # Application code
-scripts/              # Utility scripts
-spec/                 # RSpec tests
+bin/                  # Executable scripts (weekly_local_events, run,
+                      # eventbrite_smoke_test, scrape_eventbrite,
+                      # scraper-do512, record_vcr_cassettes)
+config/               # Example YAML only — not loaded at runtime
+docs/                 # Recon notes (cedar_park_recon.md, visit_cedar_park_recon.md, …)
+lib/                  # Library code (see Architecture above)
+spec/                 # RSpec tests (VCR cassettes under spec/fixtures/vcr_cassettes/)
 .env.example          # Environment template
 Gemfile               # Dependencies
-Rakefile              # Task definitions
+Rakefile              # Task definitions (test, lint, format)
+LICENSE               # MIT License
 ```
 
 ## License
