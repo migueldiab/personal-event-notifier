@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Allow `require './lib/weekly_local_events'` to resolve the library's own
+# internal requires without the caller having to add lib to $LOAD_PATH.
+$LOAD_PATH.unshift(__dir__) unless $LOAD_PATH.include?(__dir__)
+
 require 'weekly_local_events/version'
 require 'weekly_local_events/application'
 require 'weekly_local_events/base_scraper'

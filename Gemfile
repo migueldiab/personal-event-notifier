@@ -5,16 +5,13 @@ source 'https://rubygems.org'
 ruby '>= 3.0'
 
 # Core
-gem 'addressable'
-gem 'dotenv-rails'
-gem 'dry-struct'
-gem 'dry-types'
+gem 'activemodel', '~> 7.2'
+gem 'activesupport', '~> 7.2'
+gem 'dotenv'
 gem 'httparty'
 gem 'nokogiri'
 gem 'pdf-reader'
-gem 'rails', '~> 7.1'
 gem 'rake'
-gem 'telegram-bot'
 gem 'tzinfo'
 
 group :development do
@@ -24,11 +21,11 @@ group :development do
 end
 
 group :development, :test do
-  gem 'rspec-rails', '>= 3.0'
+  gem 'rspec'
 end
 
 group :test do
-  gem 'factory_bot_rails'
+  gem 'factory_bot'
   gem 'faker'
   gem 'simplecov', require: false
   gem 'vcr', require: false
