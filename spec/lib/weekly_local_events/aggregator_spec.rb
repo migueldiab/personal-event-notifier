@@ -356,18 +356,19 @@ RSpec.describe WeeklyLocalEvents::Aggregator do
 
     before do
       stub_const('Geocoder', geocoder_class)
-      allow_any_instance_of(WeeklyLocalEvents::Venue).to receive(:geocode!) do |venue|
-        result = Geocoder.lookup(venue.address)
-        venue.instance_variable_set(:@lat, result[:lat])
-        venue.instance_variable_set(:@lng, result[:lng])
-        venue
+      allow(ungeocoded_venue).to receive(:geocode!) do
+        result = Geocoder.lookup(ungeocoded_venue.address)
+        ungeocoded_venue.instance_variable_set(:@lat, result[:lat])
+        ungeocoded_venue.instance_variable_set(:@lng, result[:lng])
+        ungeocoded_venue
       end
     end
 
     it 'adds coordinates from the geocoder lookup' do
-      expect(Geocoder).to receive(:lookup).with('100 W 6th St').and_return(coordinates)
+      allow(Geocoder).to receive(:lookup).with('100 W 6th St').and_return(coordinates)
 
       expect(aggregator.enrich([event])).to eq([event])
+      expect(Geocoder).to have_received(:lookup).with('100 W 6th St')
       expect(ungeocoded_venue).to be_geocoded
       expect(ungeocoded_venue.lat).to eq(30.2672)
       expect(ungeocoded_venue.lng).to eq(-97.7431)
@@ -375,13 +376,14 @@ RSpec.describe WeeklyLocalEvents::Aggregator do
 
     it 'does not geocode venues that already have coordinates' do
       geocoded_event = build(:event, venue: dedup_venue)
-      expect_any_instance_of(WeeklyLocalEvents::Venue).not_to receive(:geocode!)
+      allow(dedup_venue).to receive(:geocode!)
 
       expect(aggregator.enrich([geocoded_event])).to eq([geocoded_event])
+      expect(dedup_venue).not_to have_received(:geocode!)
     end
 
     it 'silently skips venues whose geocoding fails' do
-      allow_any_instance_of(WeeklyLocalEvents::Venue).to receive(:geocode!)
+      allow(ungeocoded_venue).to receive(:geocode!)
         .and_raise(WeeklyLocalEvents::GeocodeError, 'lookup failed')
 
       expect { aggregator.enrich([event]) }.not_to raise_error
@@ -423,7 +425,7 @@ RSpec.describe WeeklyLocalEvents::Aggregator do
     it 'caches enrichment state per event' do
       aggregator.enrich([event])
 
-      expect(aggregator.instance_variable_get(:@enriched)[event.object_id]).to be(true)
+      expect(aggregator.instance_variable_get(:@enriched)[event]).to be(true)
     end
 
     it 'tolerates events without a venue' do

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# This standalone support script intentionally reports progress to stdout.
+# rubocop:disable RSpec/Output
 require 'bundler/setup'
 $LOAD_PATH.unshift(File.expand_path('../../lib', __dir__))
 require 'weekly_local_events'
@@ -57,3 +59,4 @@ puts "✓ summary.sources = #{summary.sources}"
 puts "✓ notifications_enabled? = #{app.config.notifications_enabled?}"
 
 puts "\n=== All acceptance criteria verified ✓ ==="
+# rubocop:enable RSpec/Output

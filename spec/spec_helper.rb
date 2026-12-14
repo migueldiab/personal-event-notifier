@@ -8,17 +8,13 @@ SimpleCov.start do
 end
 
 require 'weekly_local_events'
-require 'weekly_local_events/pipeline/engine'
-require 'weekly_local_events/pipeline/normalizer'
-require 'weekly_local_events/pipeline/crawler_engine'
-require 'weekly_local_events/notifications/dispatcher'
 require 'weekly_local_events/utils/date_helper'
 require 'weekly_local_events/scrapers/austin_chronicle_rss_scraper'
 
 require 'rspec/core'
 require 'rspec/expectations'
 require 'rspec/mocks'
-require 'factory_bot_rails'
+require 'factory_bot'
 require 'webmock/rspec'
 require 'vcr'
 require 'fileutils'

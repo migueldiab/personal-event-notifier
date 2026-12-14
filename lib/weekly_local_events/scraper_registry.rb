@@ -15,6 +15,11 @@ module WeeklyLocalEvents
     attr_reader :scraper_classes
 
     # Array[String] - list of scraper names to run by default.
+    #
+    # `cedar_park_rss` is deliberately absent: it reads the same CivicEngage
+    # feed as the authoritative `cedar_park` source. It stays registered and
+    # reachable via #get for explicit opt-in, but the default run must not
+    # fetch the same feed twice.
     DEFAULT_SCRAPERS = %w[
       austin_chronicle
       do512
@@ -24,7 +29,6 @@ module WeeklyLocalEvents
       stubbss
       paramount_austin
       visit_cedar_park
-      cedar_park_rss
       cedar_park
     ].freeze
 
@@ -32,7 +36,8 @@ module WeeklyLocalEvents
     # the digest without an explicit opt-in. Maps the source name to the
     # config predicate that gates registration.
     OPT_IN_SCRAPERS = {
-      'cedar_park_calendar' => :enable_cedar_park_calendar?
+      'cedar_park_calendar' => :enable_cedar_park_calendar?,
+      'eventbrite_api' => :eventbrite_api_enabled?
     }.freeze
 
     # Map of scraper names to their class constants.
@@ -51,7 +56,9 @@ module WeeklyLocalEvents
       'cedar_park' => 'WeeklyLocalEvents::Scrapers::CedarParkScraper',
       # Archived Wayback snapshot only — opt-in, never a live source:
       # the live calendar/API host is Cloudflare-blocked.
-      'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper'
+      'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper',
+      # Authenticated Eventbrite API v3. Requires credentials + explicit sources.
+      'eventbrite_api' => 'WeeklyLocalEvents::Scrapers::EventbriteApiScraper'
     }.freeze
 
     def initialize(config = nil)
@@ -119,6 +126,9 @@ module WeeklyLocalEvents
 
     # Return only the scrapers enabled in config (config.sites / config.enabled_scrapers).
     #
+    # Falls back to DEFAULT_SCRAPERS when no config or source list is available.
+    # An explicitly empty source list keeps the legacy "run everything" behavior.
+    #
     # @return [Array<BaseScraper>]
     def active
       enabled = enabled_scrapers
@@ -162,8 +172,9 @@ module WeeklyLocalEvents
 
     # Run only the active (enabled) scrapers and merge results.
     #
-    # Respects config.sites (or config.enabled_scrapers if set).
-    # If no sites are configured, runs all registered scrapers.
+    # Respects config.sites (or config.enabled_scrapers if set), falling back
+    # to DEFAULT_SCRAPERS when no config or source list is available.
+    # An explicitly empty source list still runs all registered scrapers.
     #
     # @return [Array<Event>] merged events from active scrapers
     def run_active
@@ -187,7 +198,7 @@ module WeeklyLocalEvents
     #
     # @return [Array<String>]
     def enabled_scrapers
-      return [] unless @config
+      return DEFAULT_SCRAPERS unless @config
 
       # Prefer config.enabled_scrapers if it exists, fall back to config.sites
       if @config.respond_to?(:enabled_scrapers)
@@ -195,7 +206,7 @@ module WeeklyLocalEvents
       elsif @config.respond_to?(:sites)
         @config.sites.map(&:to_s)
       else
-        []
+        DEFAULT_SCRAPERS
       end
     end
 

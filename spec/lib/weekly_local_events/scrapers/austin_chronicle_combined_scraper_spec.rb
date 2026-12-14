@@ -14,7 +14,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       date_range: date_range, user_agent: 'TestBot/1.0' }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
-
+  let(:rss_scraper) { WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper.new(config_with_range) }
   let(:sample_html) do
     <<~HTML
       <li class="fdn-pres-item uk-child-width-1-1@show-grid">
@@ -46,7 +46,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       </li>
     HTML
   end
-
   let(:sample_rss) do
     <<~XML
       <?xml version="1.0" encoding="UTF-8"?>
@@ -72,6 +71,11 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
         </channel>
       </rss>
     XML
+  end
+
+  before do
+    allow(rss_scraper).to receive(:fetch_raw).and_return(sample_rss)
+    allow(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:new).and_return(rss_scraper)
   end
 
   describe '#initialize' do
@@ -126,8 +130,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_raise(Errno::ECONNREFUSED)
-        # Stub fetch_raw on the RSS scraper class (affects all instances)
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
       it 'falls back to RSS' do
@@ -153,8 +155,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 200, body: '<html><body></body></html>', headers: { 'Content-Type' => 'text/html' })
-        # Stub fetch_raw on the RSS scraper class
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
       it 'falls back to RSS' do
@@ -169,8 +169,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_raise(Errno::ECONNREFUSED)
-        # Stub fetch_raw to raise an error
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_raise(Errno::ECONNREFUSED)
+        allow(rss_scraper).to receive(:fetch_raw).and_raise(Errno::ECONNREFUSED)
       end
 
       it 'returns empty array' do
@@ -184,8 +183,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 404)
-        # Stub fetch_raw on the RSS scraper class
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
       it 'falls back to RSS' do
@@ -200,8 +197,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 429)
-        # Stub fetch_raw on the RSS scraper class
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
       end
 
       it 'falls back to RSS' do
@@ -216,8 +211,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
       before do
         stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
           .to_return(status: 200, body: '<html><body></body></html>')
-        # Stub fetch_raw to return empty RSS
-        allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return('<rss><channel><title>Empty</title></channel></rss>')
+        allow(rss_scraper).to receive(:fetch_raw)
+          .and_return('<rss><channel><title>Empty</title></channel></rss>')
       end
 
       it 'returns empty array' do
@@ -232,8 +227,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
     before do
       stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}(&|$)})
         .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
-      # Stub fetch_raw on the RSS scraper class for fallback tests
-      allow_any_instance_of(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:fetch_raw).and_return(sample_rss)
     end
 
     it 'HTML and RSS events share the same Event class' do

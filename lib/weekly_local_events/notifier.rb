@@ -35,7 +35,7 @@ module WeeklyLocalEvents
 
       if error
         "TelegramResponse(FAILED: #{error})"
-      elsif api_error && api_error.is_a?(Hash)
+      elsif api_error.is_a?(Hash)
         "TelegramResponse(FAILED: #{api_error["description"] || api_error["error_code"] || "API error"})"
       else
         "TelegramResponse(FAILED: #{api_error})"
@@ -164,7 +164,7 @@ module WeeklyLocalEvents
     # @param summary [Hash] keys: total, free_count, paid_count, categories, etc.
     # @return [String] formatted summary text
     def format_summary(summary)
-      return 'No summary available.' unless summary && summary.is_a?(Hash)
+      return 'No summary available.' unless summary.is_a?(Hash)
 
       total = summary[:total] || summary['total'] || 0
       free_count = summary[:free_count] || summary['free_count'] || 0

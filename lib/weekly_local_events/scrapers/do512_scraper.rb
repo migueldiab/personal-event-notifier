@@ -69,12 +69,16 @@ module WeeklyLocalEvents
 
       # Random User-Agent pool for anti-bot evasion
       USER_AGENTS = [
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' \
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 ' \
+        '(KHTML, like Gecko) Version/18.1 Safari/605.1.15',
         'Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0',
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0',
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' \
+        '(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' \
+        '(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
         'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)",
       ].freeze
@@ -172,7 +176,7 @@ module WeeklyLocalEvents
       # @param page [Integer] page number (1-indexed)
       # @return [String]
       def build_events_url(page)
-        path = "#{EVENTS_PATH}"
+        path = EVENTS_PATH
         path += "/?page=#{page}" if page > 1
         build_url(path)
       end
@@ -300,8 +304,8 @@ module WeeklyLocalEvents
         venue = extract_venue(node)
         artists = extract_artists(node)
         category = extract_category(node)
-        is_free = extract_is_free(node)
-        sold_out = extract_sold_out(node)
+        is_free = free_event?(node)
+        sold_out = sold_out_event?(node)
         buy_url = extract_buy_url(node)
         description = extract_description(node)
 
@@ -377,7 +381,7 @@ module WeeklyLocalEvents
         return nil unless time_el
 
         text = time_el.text.strip.gsub(/\s*\(doors\)\s*/i, '').strip
-        return normalize_time(text) if text.length > 0
+        return normalize_time(text) unless text.empty?
 
         nil
       end
@@ -392,7 +396,7 @@ module WeeklyLocalEvents
         return nil if time_elements.size < 2
 
         text = time_elements[1].text.strip
-        return normalize_time(text) if text.length > 0
+        return normalize_time(text) unless text.empty?
 
         nil
       end
@@ -467,7 +471,7 @@ module WeeklyLocalEvents
       #
       # @param node [Nokogiri::XML::Element]
       # @return [Boolean]
-      def extract_is_free(node)
+      def free_event?(node)
         # Primary: check for free banner
         free_el = node.at_css(FREE_BANNER_SELECTOR)
         if free_el
@@ -486,7 +490,7 @@ module WeeklyLocalEvents
       #
       # @param node [Nokogiri::XML::Element]
       # @return [Boolean]
-      def extract_sold_out(node)
+      def sold_out_event?(node)
         # Check for sold-out banner
         soldout_el = node.css('.ds-listing-soldout')
         return false if soldout_el.empty?
@@ -577,7 +581,7 @@ module WeeklyLocalEvents
           time_text = time_el.text.strip
           idx = all_text.index(time_text)
           if idx
-            after_time = all_text[(idx + time_text.length)..-1]
+            after_time = all_text[(idx + time_text.length)..]
             desc = after_time.gsub(/\s+/, ' ').strip
             return desc if desc.length > 5
           end

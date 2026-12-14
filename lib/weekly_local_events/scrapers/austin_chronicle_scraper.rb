@@ -74,7 +74,7 @@ module WeeklyLocalEvents
 
             all_events.concat(events)
             page += 1
-            break unless has_next_page?(url, page)
+            break unless next_page?(url, page)
           end
         end
         all_events
@@ -109,7 +109,7 @@ module WeeklyLocalEvents
       # @param current_url [String] the current page URL
       # @param next_page [Integer] the next page number to try
       # @return [Boolean]
-      def has_next_page?(current_url, next_page)
+      def next_page?(current_url, next_page)
         build_calendar_url(
           Date.parse(current_url.split('date=').last.split('&').first),
           next_page
@@ -153,7 +153,7 @@ module WeeklyLocalEvents
         event_nodes.concat(doc.css('.listing-item').reject { |n| n.css('> .listing-item').any? })
 
         # Deduplicate by node object identity
-        event_nodes.uniq! { |n| n.object_id }
+        event_nodes.uniq!(&:object_id)
 
         event_nodes.map { |node| parse_event_node(node) }.compact
       end
@@ -327,9 +327,9 @@ module WeeklyLocalEvents
         if ticket_el
           text = ticket_el.text.strip
           # Match "$25 - $75" or "$15" — capture full price string
-          return '$' + ::Regexp.last_match(1) if text =~ /\$(\d+(?:\s*-\s*\$\s*\d+)?)/
+          return "$#{::Regexp.last_match(1)}" if text =~ /\$(\d+(?:\s*-\s*\$\s*\d+)?)/
           # Fallback: just get the first dollar amount
-          return "#{::Regexp.last_match(1)}" if text =~ /\$(\d+)/
+          return ::Regexp.last_match(1) if text =~ /\$(\d+)/
         end
 
         # Legacy: .event-price, .price, .event-card-price, .ticket-price

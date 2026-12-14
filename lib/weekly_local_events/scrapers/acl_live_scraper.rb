@@ -38,6 +38,13 @@ module WeeklyLocalEvents
         '3' => '3TEN ACL Live',
         '4' => 'Austin PBS Tapings'
       }.freeze
+      # Boilerplate paragraphs that appear on event pages but are not descriptions.
+      NON_DESCRIPTION_PATTERN = /
+        \A(?:
+          3TEN|Address|Contact|Get\ Tickets|Showtimes|On\ Sale|
+          Directions|Parking|Seating\ Chart
+        )\b
+      /ix
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
@@ -59,7 +66,7 @@ module WeeklyLocalEvents
 
         collected = parse_response(page)
         seen = {}
-        collected.each { |event| remember_event(event, seen) }
+        collected.each { |event| remember_event?(event, seen) }
         offset = EVENTS_PER_PAGE
 
         MAX_PAGES.times do
@@ -70,7 +77,7 @@ module WeeklyLocalEvents
           break if batch.empty?
 
           batch.each do |event|
-            collected << event if remember_event(event, seen)
+            collected << event if remember_event?(event, seen)
           end
 
           sleep(rate_limit_delay)
@@ -457,9 +464,7 @@ module WeeklyLocalEvents
         paragraphs.each do |p|
           text = p.text.strip
           next if text.empty?
-          if text =~ /\A(3TEN|Address|Contact|Get Tickets|Showtimes|On Sale|Get Tickets|Directions|Parking|Seating Chart)\b/i
-            next
-          end
+          next if text.match?(NON_DESCRIPTION_PATTERN)
           return text if text.length > 20
         end
 
@@ -540,7 +545,7 @@ module WeeklyLocalEvents
       end
 
       # The same show can reappear when the listing changes between requests.
-      def remember_event(event, seen)
+      def remember_event?(event, seen)
         key = if event.url.to_s.empty?
                 [event.title, event.date, event.venue&.name]
               else
@@ -623,7 +628,7 @@ module WeeklyLocalEvents
         period = match[3].upcase
         hour = 0 if hour == 12 && period == 'AM'
         hour += 12 if period == 'PM' && hour != 12
-        format('%02d:%02d', hour, minutes)
+        format('%<hour>02d:%<minutes>02d', hour: hour, minutes: minutes)
       end
     end
   end

@@ -114,6 +114,25 @@ RSpec.describe WeeklyLocalEvents::Notifier do
 
       expect(response.success?).to be true
     end
+
+    it 'calls check_rate_limit and updates state' do
+      stub_request(:post, "#{api_base}/sendMessage")
+        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
+
+      allow(Time).to receive(:now).and_return(Time.at(1_700_000_000))
+
+      notifier.send_message('test')
+
+      expect(notifier.recent_message_count).to eq(1)
+      expect(notifier.recent_message_times.size).to eq(1)
+    end
+
+    it 'returns error for whitespace-only message' do
+      response = notifier.send_message('   ')
+
+      expect(response.success?).to be false
+      expect(response.error).to eq('No message provided')
+    end
   end
 
   describe '.send_events' do
@@ -148,7 +167,8 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_events(events)
+      response = notifier.send_events(events)
+      expect(response.success?).to be true
     end
 
     it 'includes a summary section in the message' do
@@ -159,7 +179,8 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_events(events)
+      response = notifier.send_events(events)
+      expect(response.success?).to be true
     end
   end
 
@@ -249,6 +270,39 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       result = notifier.format_events([gig_event])
 
       expect(result).to include('🎵 *Music*')
+    end
+
+    it 'covers all category emojis' do
+      categories = {
+        'Music' => '🎵',
+        'Comedy' => '🎭',
+        'Festival' => '🎪',
+        'Sports' => '⚽',
+        'Art' => '🎨',
+        'Food & Drink' => '🍽️',
+        'Market' => '🏪',
+        'Education' => '📚',
+        'Theater' => '🎭',
+        'Family' => '👨‍👩‍👧',
+        'Nightlife' => '🌙',
+        'Outdoor' => '🌲',
+        'Religious' => '⛪',
+        'Politics' => '🗳️',
+        'Technology' => '💻'
+      }
+
+      events = categories.map do |cat, _emoji|
+        WeeklyLocalEvents::Event.new(
+          title: "#{cat} Event", date: Date.today + 1,
+          venue: venue, url: 'https://example.com', source: 'test', category: cat
+        )
+      end
+
+      result = notifier.format_events(events)
+
+      categories.each do |cat, emoji|
+        expect(result).to include("#{emoji} *#{cat}*")
+      end
     end
   end
 
@@ -375,7 +429,8 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_message(long_text)
+      response = notifier.send_message(long_text)
+      expect(response.success?).to be true
     end
 
     it 'keeps messages under the limit unchanged' do
@@ -388,7 +443,8 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_message(short_text)
+      response = notifier.send_message(short_text)
+      expect(response.success?).to be true
     end
 
     it 'includes truncation note in the truncated message' do
@@ -401,11 +457,12 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_message(long_text)
+      response = notifier.send_message(long_text)
+      expect(response.success?).to be true
     end
 
     it 'tries to break at the last newline before truncation' do
-      long_text = "line1\nline2\n" + ('x' * 5000)
+      long_text = "line1\nline2\n#{"x" * 5000}"
 
       stub_request(:post, "#{api_base}/sendMessage")
         .with(
@@ -414,7 +471,8 @@ RSpec.describe WeeklyLocalEvents::Notifier do
         )
         .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
 
-      notifier.send_message(long_text)
+      response = notifier.send_message(long_text)
+      expect(response.success?).to be true
     end
   end
 
@@ -460,7 +518,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       response = notifier.send_message('Test')
 
       expect(response.success?).to be false
-      expect(response.error).to match(/Network error:/)
+      expect(response.error).to include('Network error:')
     end
 
     it 'returns error response on connection refused' do
@@ -470,7 +528,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       response = notifier.send_message('Test')
 
       expect(response.success?).to be false
-      expect(response.error).to match(/Network error:/)
+      expect(response.error).to include('Network error:')
     end
 
     it 'returns error response on connection reset' do
@@ -480,7 +538,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       response = notifier.send_message('Test')
 
       expect(response.success?).to be false
-      expect(response.error).to match(/Network error:/)
+      expect(response.error).to include('Network error:')
     end
 
     it 'returns error for unexpected StandardError' do
@@ -490,7 +548,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       response = notifier.send_message('Test')
 
       expect(response.success?).to be false
-      expect(response.error).to match(/Unexpected error: StandardError/)
+      expect(response.error).to include('Unexpected error: StandardError')
     end
   end
 
@@ -574,6 +632,19 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       )
 
       expect(response.to_s).to eq('TelegramResponse(FAILED: Custom error)')
+    end
+
+    it 'creates a successful response' do
+      response = WeeklyLocalEvents::TelegramResponse.new(success: true, message_id: 12_345)
+      expect(response.success?).to be true
+      expect(response.message_id).to eq(12_345)
+      expect(response.error).to be_nil
+    end
+
+    it 'creates a failed response' do
+      response = WeeklyLocalEvents::TelegramResponse.new(success: false, error: 'Something went wrong')
+      expect(response.success?).to be false
+      expect(response.error).to eq('Something went wrong')
     end
   end
 
@@ -838,14 +909,14 @@ RSpec.describe WeeklyLocalEvents::Notifier do
     end
 
     it 'breaks at newline when available' do
-      long = "line1\nline2\n" + ('x' * 5000)
+      long = "line1\nline2\n#{"x" * 5000}"
       result = notifier.send(:truncate_message, long)
       expect(result).to include('line1')
       expect(result).to include('line2')
     end
 
     it "breaks at newline when it's before 80% of available space" do
-      long = "short\n" + ('x' * 5000)
+      long = "short\n#{"x" * 5000}"
       result = notifier.send(:truncate_message, long)
       expect(result).to include('short')
     end
@@ -853,7 +924,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
     it "does not break at newline when it's too close to the end" do
       # Create a scenario where the newline is beyond 80% of available space
       # available = 4096 - note.length
-      long = ('x' * 4000) + "\n" + ('y' * 200)
+      long = "#{"x" * 4000}\n#{"y" * 200}"
       result = notifier.send(:truncate_message, long)
       # The newline at position 4000 is beyond 80% of available (which is ~4050)
       # So it should NOT break there
@@ -863,8 +934,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
 
   describe '.send_telegram_api' do
     it 'returns error when no bot token configured' do
-      allow(config).to receive(:telegram_bot_token).and_return(nil)
-      allow(config).to receive(:notification_channel_id).and_return('123')
+      allow(config).to receive_messages(telegram_bot_token: nil, notification_channel_id: '123')
 
       response = notifier.send(:send_telegram_api, 'test')
 
@@ -873,8 +943,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
     end
 
     it 'returns error when bot token is empty string' do
-      allow(config).to receive(:telegram_bot_token).and_return('')
-      allow(config).to receive(:notification_channel_id).and_return('123')
+      allow(config).to receive_messages(telegram_bot_token: '', notification_channel_id: '123')
 
       response = notifier.send(:send_telegram_api, 'test')
 
@@ -883,8 +952,7 @@ RSpec.describe WeeklyLocalEvents::Notifier do
     end
 
     it 'returns error when bot token is whitespace only' do
-      allow(config).to receive(:telegram_bot_token).and_return('   ')
-      allow(config).to receive(:notification_channel_id).and_return('123')
+      allow(config).to receive_messages(telegram_bot_token: '   ', notification_channel_id: '123')
 
       response = notifier.send(:send_telegram_api, 'test')
 
@@ -929,120 +997,13 @@ RSpec.describe WeeklyLocalEvents::Notifier do
     end
   end
 
-  describe '.rate_limit_check' do
-    it 'rejects old messages outside 60-second window' do
-      allow(Time).to receive(:now).and_return(Time.at(1_700_000_061))
-      notifier.instance_variable_set(:@recent_message_times,
-                                     Array.new(1) { Time.at(1_700_000_000) })
-
-      expect(notifier.rate_limit_check).to be false
-    end
-
-    it 'rejects messages within 60-second window' do
-      allow(Time).to receive(:now).and_return(Time.at(1_700_000_030))
-      notifier.instance_variable_set(:@recent_message_times,
-                                     Array.new(2) { Time.at(1_700_000_000) })
-
-      expect(notifier.rate_limit_check).to be true
-    end
-
-    it 'handles empty message times' do
-      allow(Time).to receive(:now).and_return(Time.at(1_700_000_000))
-      notifier.instance_variable_set(:@recent_message_times, [])
-
-      expect(notifier.rate_limit_check).to be false
-    end
-  end
-
-  describe '.send_message' do
-    it 'calls check_rate_limit and updates state' do
-      stub_request(:post, "#{api_base}/sendMessage")
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      allow(Time).to receive(:now).and_return(Time.at(1_700_000_000))
-
-      notifier.send_message('test')
-
-      expect(notifier.recent_message_count).to eq(1)
-      expect(notifier.recent_message_times.size).to eq(1)
-    end
-
-    it 'returns error for whitespace-only message' do
-      response = notifier.send_message('   ')
-
-      expect(response.success?).to be false
-      expect(response.error).to eq('No message provided')
-    end
-  end
-
-  describe '.send_with_markdown' do
-    it 'calls send_message with MarkdownV2' do
-      stub_request(:post, "#{api_base}/sendMessage")
-        .with(
-          body: hash_including('parse_mode' => 'MarkdownV2'),
-          headers: { 'Content-Type' => 'application/x-www-form-urlencoded' }
-        )
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      response = notifier.send_with_markdown('test')
-      expect(response.success?).to be true
-    end
-  end
-
-  describe '.send_with_html' do
-    it 'calls send_message with HTML' do
-      stub_request(:post, "#{api_base}/sendMessage")
-        .with(
-          body: hash_including('parse_mode' => 'HTML'),
-          headers: { 'Content-Type' => 'application/x-www-form-urlencoded' }
-        )
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      response = notifier.send_with_html('test')
-      expect(response.success?).to be true
-    end
-  end
-
-  describe '.format_events' do
-    it 'covers all category emojis' do
-      categories = {
-        'Music' => '🎵',
-        'Comedy' => '🎭',
-        'Festival' => '🎪',
-        'Sports' => '⚽',
-        'Art' => '🎨',
-        'Food & Drink' => '🍽️',
-        'Market' => '🏪',
-        'Education' => '📚',
-        'Theater' => '🎭',
-        'Family' => '👨‍👩‍👧',
-        'Nightlife' => '🌙',
-        'Outdoor' => '🌲',
-        'Religious' => '⛪',
-        'Politics' => '🗳️',
-        'Technology' => '💻'
-      }
-
-      events = categories.map do |cat, _emoji|
-        WeeklyLocalEvents::Event.new(
-          title: "#{cat} Event", date: Date.today + 1,
-          venue: venue, url: 'https://example.com', source: 'test', category: cat
-        )
-      end
-
-      result = notifier.format_events(events)
-
-      categories.each do |cat, emoji|
-        expect(result).to include("#{emoji} *#{cat}*")
-      end
-    end
-  end
-
   describe '#send_telegram_api' do
     before do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-      allow(config).to receive(:telegram_bot_token).and_return('test_token')
-      allow(config).to receive(:notification_channel_id).and_return('-1004330304115')
+      allow(config).to receive_messages(
+        notifications_enabled?: true,
+        telegram_bot_token: 'test_token',
+        notification_channel_id: '-1004330304115'
+      )
     end
 
     it 'returns success for valid response' do
@@ -1084,34 +1045,6 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       result = notifier.send_telegram_api('test')
       expect(result.success?).to be false
       expect(result.error).to include('Unknown Telegram API error')
-    end
-  end
-
-  describe 'TelegramResponse' do
-    it 'creates a successful response' do
-      response = WeeklyLocalEvents::TelegramResponse.new(success: true, message_id: 12_345)
-      expect(response.success?).to be true
-      expect(response.message_id).to eq(12_345)
-      expect(response.error).to be_nil
-    end
-
-    it 'creates a failed response' do
-      response = WeeklyLocalEvents::TelegramResponse.new(success: false, error: 'Something went wrong')
-      expect(response.success?).to be false
-      expect(response.error).to eq('Something went wrong')
-    end
-
-    it 'converts to hash' do
-      response = WeeklyLocalEvents::TelegramResponse.new(success: true, message_id: 100)
-      h = response.to_h
-      expect(h[:success]).to be true
-      expect(h[:message_id]).to eq(100)
-    end
-
-    it 'converts to string' do
-      response = WeeklyLocalEvents::TelegramResponse.new(success: true, message_id: 100)
-      expect(response.to_s).to include('OK')
-      expect(response.to_s).to include('100')
     end
   end
 
@@ -1223,495 +1156,6 @@ RSpec.describe WeeklyLocalEvents::Notifier do
       result = notifier.format_events([event])
 
       expect(result).to include('$10–$50')
-    end
-  end
-
-  describe '.format_summary' do
-    it 'handles categories with symbol keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { Music: 3, Comedy: 2 },
-                  sources: { austin_chronicle: 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('austin_chronicle: 5')
-    end
-
-    it 'handles categories with string keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { 'Music' => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-    end
-
-    it 'handles mixed keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { :Music => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('Comedy: 2')
-    end
-
-    it 'handles zero counts' do
-      summary = { total: 0, free_count: 0, paid_count: 0,
-                  categories: [], sources: [] }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 0')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 0')
-    end
-
-    it 'handles missing keys gracefully' do
-      summary = { total: 5 }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 5')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 5')
-    end
-  end
-
-  describe '.notify' do
-    it 'returns nil when config notifications_enabled is false' do
-      allow(config).to receive(:notifications_enabled?).and_return(false)
-
-      response = notifier.notify(events)
-
-      expect(response).to be_nil
-    end
-
-    it 'returns error when events are empty and notifications enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      response = notifier.notify([])
-
-      expect(response.success?).to be false
-      expect(response.error).to eq('No events to send')
-    end
-
-    it 'calls send_events and returns response when enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      stub_request(:post, "#{api_base}/sendMessage")
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      response = notifier.notify(events)
-
-      expect(response).to be_a(WeeklyLocalEvents::TelegramResponse)
-      expect(response.success?).to be true
-    end
-  end
-
-  describe '.initialize' do
-    it 'sets api_base with bot token' do
-      expect(notifier.api_base).to eq("https://api.telegram.org/bot#{bot_token}")
-    end
-
-    it 'sets api_base without bot token' do
-      allow(config).to receive(:telegram_bot_token).and_return(nil)
-      notifier2 = described_class.new(config)
-
-      expect(notifier2.api_base).to eq('https://api.telegram.org/bot')
-    end
-
-    it 'initializes rate limiting state' do
-      expect(notifier.last_send_at).to be_nil
-      expect(notifier.recent_message_count).to eq(0)
-      expect(notifier.recent_message_times).to be_empty
-    end
-
-    it 'creates a mutex' do
-      expect(notifier.instance_variable_get(:@mutex)).to be_a(Mutex)
-    end
-
-    it "covers unknown category with '📋' emoji" do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'Unknown Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'unknown'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('📋 *Other*')
-      expect(result).to include('- *Unknown Event* - ACL Live - Free')
-    end
-
-    it 'handles events without price' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'No Price Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('Free')
-    end
-
-    it 'handles events without venue' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'No Venue Event', date: Date.today + 1,
-        venue: nil, url: 'https://example.com', source: 'test'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('Unknown')
-    end
-
-    it 'groups by normalized category' do
-      music_event = WeeklyLocalEvents::Event.new(
-        title: 'Rock Show', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'concert'
-      )
-      comedy_event = WeeklyLocalEvents::Event.new(
-        title: 'Joke Night', date: Date.today + 2,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'comedy'
-      )
-
-      result = notifier.format_events([music_event, comedy_event])
-
-      expect(result).to include('🎵 *Music*')
-      expect(result).to include('🎭 *Comedy*')
-    end
-
-    it 'handles multiple events in same category' do
-      events = [
-        WeeklyLocalEvents::Event.new(
-          title: 'Event 1', date: Date.today + 1,
-          venue: venue, url: 'https://example.com', source: 'test', category: 'Music'
-        ),
-        WeeklyLocalEvents::Event.new(
-          title: 'Event 2', date: Date.today + 2,
-          venue: venue, url: 'https://example.com', source: 'test', category: 'Music'
-        ),
-      ]
-
-      result = notifier.format_events(events)
-
-      expect(result).to include('*Event 1*')
-      expect(result).to include('*Event 2*')
-      expect(result).to include('🎵 *Music*')
-    end
-
-    it 'handles events with price range' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'Range Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test',
-        price: '$10–$50'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('$10–$50')
-    end
-  end
-
-  describe '.format_summary' do
-    it 'handles categories with symbol keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { Music: 3, Comedy: 2 },
-                  sources: { austin_chronicle: 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('austin_chronicle: 5')
-    end
-
-    it 'handles categories with string keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { 'Music' => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-    end
-
-    it 'handles mixed keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { :Music => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('Comedy: 2')
-    end
-
-    it 'handles zero counts' do
-      summary = { total: 0, free_count: 0, paid_count: 0,
-                  categories: [], sources: [] }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 0')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 0')
-    end
-
-    it 'handles missing keys gracefully' do
-      summary = { total: 5 }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 5')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 5')
-    end
-  end
-
-  describe '.notify' do
-    it 'returns nil when config notifications_enabled is false' do
-      allow(config).to receive(:notifications_enabled?).and_return(false)
-
-      response = notifier.notify(events)
-
-      expect(response).to be_nil
-    end
-
-    it 'returns error when events are empty and notifications enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      response = notifier.notify([])
-
-      expect(response.success?).to be false
-      expect(response.error).to eq('No events to send')
-    end
-
-    it 'calls send_events and returns response when enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      stub_request(:post, "#{api_base}/sendMessage")
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      response = notifier.notify(events)
-
-      expect(response).to be_a(WeeklyLocalEvents::TelegramResponse)
-      expect(response.success?).to be true
-    end
-  end
-
-  describe '.initialize' do
-    it 'sets api_base with bot token' do
-      expect(notifier.api_base).to eq("https://api.telegram.org/bot#{bot_token}")
-    end
-
-    it 'sets api_base without bot token' do
-      allow(config).to receive(:telegram_bot_token).and_return(nil)
-      notifier2 = described_class.new(config)
-
-      expect(notifier2.api_base).to eq('https://api.telegram.org/bot')
-    end
-
-    it 'initializes rate limiting state' do
-      expect(notifier.last_send_at).to be_nil
-      expect(notifier.recent_message_count).to eq(0)
-      expect(notifier.recent_message_times).to be_empty
-    end
-
-    it 'creates a mutex' do
-      expect(notifier.instance_variable_get(:@mutex)).to be_a(Mutex)
-    end
-
-    it "covers unknown category with '📋' emoji" do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'Unknown Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'unknown'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('📋 *Other*')
-      expect(result).to include('- *Unknown Event* - ACL Live - Free')
-    end
-
-    it 'handles events without price' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'No Price Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('Free')
-    end
-
-    it 'handles events without venue' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'No Venue Event', date: Date.today + 1,
-        venue: nil, url: 'https://example.com', source: 'test'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('Unknown')
-    end
-
-    it 'groups by normalized category' do
-      music_event = WeeklyLocalEvents::Event.new(
-        title: 'Rock Show', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'concert'
-      )
-      comedy_event = WeeklyLocalEvents::Event.new(
-        title: 'Joke Night', date: Date.today + 2,
-        venue: venue, url: 'https://example.com', source: 'test', category: 'comedy'
-      )
-
-      result = notifier.format_events([music_event, comedy_event])
-
-      expect(result).to include('🎵 *Music*')
-      expect(result).to include('🎭 *Comedy*')
-    end
-
-    it 'handles multiple events in same category' do
-      events = [
-        WeeklyLocalEvents::Event.new(
-          title: 'Event 1', date: Date.today + 1,
-          venue: venue, url: 'https://example.com', source: 'test', category: 'Music'
-        ),
-        WeeklyLocalEvents::Event.new(
-          title: 'Event 2', date: Date.today + 2,
-          venue: venue, url: 'https://example.com', source: 'test', category: 'Music'
-        ),
-      ]
-
-      result = notifier.format_events(events)
-
-      expect(result).to include('*Event 1*')
-      expect(result).to include('*Event 2*')
-      expect(result).to include('🎵 *Music*')
-    end
-
-    it 'handles events with price range' do
-      event = WeeklyLocalEvents::Event.new(
-        title: 'Range Event', date: Date.today + 1,
-        venue: venue, url: 'https://example.com', source: 'test',
-        price: '$10–$50'
-      )
-
-      result = notifier.format_events([event])
-
-      expect(result).to include('$10–$50')
-    end
-  end
-
-  describe '.format_summary' do
-    it 'handles categories with symbol keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { Music: 3, Comedy: 2 },
-                  sources: { austin_chronicle: 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('austin_chronicle: 5')
-    end
-
-    it 'handles categories with string keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { 'Music' => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-    end
-
-    it 'handles mixed keys' do
-      summary = { total: 5, free_count: 2, paid_count: 3,
-                  categories: { :Music => 3, 'Comedy' => 2 },
-                  sources: { 'austin_chronicle' => 5 } }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('Music: 3')
-      expect(result).to include('Comedy: 2')
-    end
-
-    it 'handles zero counts' do
-      summary = { total: 0, free_count: 0, paid_count: 0,
-                  categories: [], sources: [] }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 0')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 0')
-    end
-
-    it 'handles missing keys gracefully' do
-      summary = { total: 5 }
-
-      result = notifier.format_summary(summary)
-
-      expect(result).to include('*Total events*: 5')
-      expect(result).to include('*Free events*: 0')
-      expect(result).to include('*Paid events*: 5')
-    end
-  end
-
-  describe '.notify' do
-    it 'returns nil when config notifications_enabled is false' do
-      allow(config).to receive(:notifications_enabled?).and_return(false)
-
-      response = notifier.notify(events)
-
-      expect(response).to be_nil
-    end
-
-    it 'returns error when events are empty and notifications enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      response = notifier.notify([])
-
-      expect(response.success?).to be false
-      expect(response.error).to eq('No events to send')
-    end
-
-    it 'calls send_events and returns response when enabled' do
-      allow(config).to receive(:notifications_enabled?).and_return(true)
-
-      stub_request(:post, "#{api_base}/sendMessage")
-        .to_return(status: 200, body: success_response, headers: { 'Content-Type' => 'application/json' })
-
-      response = notifier.notify(events)
-
-      expect(response).to be_a(WeeklyLocalEvents::TelegramResponse)
-      expect(response.success?).to be true
-    end
-  end
-
-  describe '.initialize' do
-    it 'sets api_base with bot token' do
-      expect(notifier.api_base).to eq("https://api.telegram.org/bot#{bot_token}")
-    end
-
-    it 'sets api_base without bot token' do
-      allow(config).to receive(:telegram_bot_token).and_return(nil)
-      notifier2 = described_class.new(config)
-
-      expect(notifier2.api_base).to eq('https://api.telegram.org/bot')
-    end
-
-    it 'initializes rate limiting state' do
-      expect(notifier.last_send_at).to be_nil
-      expect(notifier.recent_message_count).to eq(0)
-      expect(notifier.recent_message_times).to be_empty
-    end
-
-    it 'creates a mutex' do
-      expect(notifier.instance_variable_get(:@mutex)).to be_a(Mutex)
     end
   end
 end

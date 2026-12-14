@@ -2,13 +2,7 @@
 
 require 'spec_helper'
 
-# FactoryBot.find_definitions loads every .rb under spec/factories, including
-# this spec. Guard against registering the examples a second time.
-return if defined?(AGGREGATOR_FACTORIES_SPEC_LOADED)
-
-AGGREGATOR_FACTORIES_SPEC_LOADED = true
-
-RSpec.describe 'Aggregator factories' do
+RSpec.describe WeeklyLocalEvents::Aggregator do
   describe 'price factory' do
     it 'builds a paid price with realistic attributes' do
       price = build(:price)
@@ -48,7 +42,7 @@ RSpec.describe 'Aggregator factories' do
   end
 
   describe 'event factory' do
-    let(:aggregator) { WeeklyLocalEvents::Aggregator.new }
+    let(:aggregator) { described_class.new }
 
     it 'builds a valid event with a future date and associated venue and price' do
       event = build(:event)

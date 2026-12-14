@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Allow `require './lib/weekly_local_events'` to resolve the library's own
+# internal requires without the caller having to add lib to $LOAD_PATH.
+$LOAD_PATH.unshift(__dir__) unless $LOAD_PATH.include?(__dir__)
+
 require 'weekly_local_events/version'
 require 'weekly_local_events/application'
 require 'weekly_local_events/base_scraper'
@@ -18,6 +22,7 @@ require 'weekly_local_events/scrapers/austin_chronicle_combined_scraper'
 require 'weekly_local_events/scrapers/do512_scraper'
 require 'weekly_local_events/scrapers/community_impact_scraper'
 require 'weekly_local_events/scrapers/eventbrite_austin_scraper'
+require 'weekly_local_events/scrapers/eventbrite_api_scraper'
 require 'weekly_local_events/scrapers/paramount_austin_scraper'
 require 'weekly_local_events/scrapers/visit_cedar_park_scraper'
 require 'weekly_local_events/scrapers/cedar_park_rss_scraper'
@@ -30,6 +35,7 @@ require 'weekly_local_events/config'
 require 'weekly_local_events/summary'
 require 'weekly_local_events/notification_result'
 
+# Top-level namespace for the weekly local events library.
 module WeeklyLocalEvents
   class Error < StandardError; end
   class ScraperError < Error; end

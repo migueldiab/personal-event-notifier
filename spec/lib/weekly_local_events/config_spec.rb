@@ -36,6 +36,7 @@ RSpec.describe WeeklyLocalEvents::Config do
 
   before do
     File.write(config_path, yaml_content.to_yaml)
+    allow(File).to receive(:expand_path).and_call_original
     allow(File).to receive(:expand_path).with('~/.hermes/weekly_local_events/config.yml')
                                         .and_return(config_path)
   end
@@ -111,6 +112,73 @@ RSpec.describe WeeklyLocalEvents::Config do
     end
   end
 
+  describe 'ENV allowlist' do
+    around do |example|
+      originals = %w[CI PATH_SHOULD_NOT_LEAK FOO_BAR_BAZ].to_h { |k| [k, ENV.fetch(k, nil)] }
+      ENV['CI'] = 'true'
+      ENV['PATH_SHOULD_NOT_LEAK'] = '/tmp/nope'
+      ENV['FOO_BAR_BAZ'] = 'surprise'
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+      ENV.delete('CI')
+      ENV.delete('PATH_SHOULD_NOT_LEAK')
+      ENV.delete('FOO_BAR_BAZ')
+    end
+
+    it 'does not copy arbitrary ENV vars into raw config' do
+      config = described_class.new
+
+      expect(config.send(:raw)).not_to have_key('ci')
+      expect(config.send(:raw)).not_to have_key('path_should_not_leak')
+      expect(config.send(:raw)).not_to have_key('foo_bar_baz')
+    end
+
+    it 'keeps unrelated ENV vars from affecting settings' do
+      config = described_class.new
+
+      expect(config.log_level).to eq('DEBUG')
+      expect(config.sites).to eq(%w[austin_chronicle do512])
+    end
+  end
+
+  describe 'CSV ENV list normalization' do
+    around do |example|
+      originals = %w[AUSTIN_EVENT_SITES ENABLED_SCRAPERS].to_h { |k| [k, ENV.fetch(k, nil)] }
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+    end
+
+    it 'parses comma-separated AUSTIN_EVENT_SITES into an array' do
+      ENV['AUSTIN_EVENT_SITES'] = 'austin_chronicle, do512, cedar_park'
+
+      config = described_class.new
+
+      expect(config.sites).to eq(%w[austin_chronicle do512 cedar_park])
+    end
+
+    it 'parses comma-separated ENABLED_SCRAPERS into an array' do
+      ENV['ENABLED_SCRAPERS'] = 'austin_chronicle,visit_cedar_park'
+
+      config = described_class.new
+
+      expect(config.enabled_scrapers).to eq(%w[austin_chronicle visit_cedar_park])
+    end
+
+    it 'still accepts YAML array values for sites/enabled_scrapers' do
+      File.write(config_path, yaml_content.merge(
+        'sites' => %w[austin_chronicle cedar_park],
+        'enabled_scrapers' => %w[cedar_park]
+      ).to_yaml)
+
+      config = described_class.new
+
+      expect(config.sites).to eq(%w[austin_chronicle cedar_park])
+      expect(config.enabled_scrapers).to eq(%w[cedar_park])
+    end
+  end
+
   describe '#logger' do
     it 'returns a Logger with the configured level' do
       config = described_class.new
@@ -174,6 +242,139 @@ RSpec.describe WeeklyLocalEvents::Config do
       it 'accepts the string true' do
         expect(described_class.new.enable_cedar_park_calendar?).to be(true)
       end
+    end
+  end
+
+  describe '.load_env_file' do
+    let(:env_file) { Tempfile.new(['dotenv', '.env']) }
+
+    after do
+      env_file.close!
+    end
+
+    around do |example|
+      originals = %w[DOTENV_TEST_VALUE DOTENV_EXISTING_VALUE].to_h { |k| [k, ENV.fetch(k, nil)] }
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+      ENV.delete('DOTENV_TEST_VALUE')
+      ENV.delete('DOTENV_EXISTING_VALUE')
+    end
+
+    it 'loads values from a temp .env file' do
+      File.write(env_file.path, "DOTENV_TEST_VALUE=loaded\n")
+
+      described_class.load_env_file(env_file.path)
+
+      expect(ENV.fetch('DOTENV_TEST_VALUE', nil)).to eq('loaded')
+    end
+
+    it 'does not override pre-existing ENV values' do
+      ENV['DOTENV_EXISTING_VALUE'] = 'already-set'
+      File.write(env_file.path, "DOTENV_EXISTING_VALUE=from-file\n")
+
+      described_class.load_env_file(env_file.path)
+
+      expect(ENV.fetch('DOTENV_EXISTING_VALUE', nil)).to eq('already-set')
+    end
+
+    it 'is harmless when the file is missing' do
+      expect { described_class.load_env_file('/tmp/definitely-missing-weekly-local-events.env') }
+        .not_to raise_error
+    end
+
+    it 'uses the project-root .env as the default path' do
+      expected = File.expand_path('../../../.env', __dir__)
+
+      expect(described_class.default_project_env_path).to eq(expected)
+    end
+  end
+
+  describe 'constructor behavior' do
+    it 'does not auto-load the project .env file' do
+      allow(described_class).to receive(:load_env_file)
+
+      described_class.new
+
+      expect(described_class).not_to have_received(:load_env_file)
+    end
+  end
+
+  describe 'Eventbrite API opt-in configuration' do
+    let(:eventbrite_env_keys) do
+      %w[EVENTBRITE_PRIVATE_TOKEN EVENTBRITE_CLIENT_ID EVENTBRITE_CLIENT_SECRET EVENTBRITE_SOURCES_PATH]
+    end
+
+    around do |example|
+      originals = eventbrite_env_keys.to_h { |name| [name, ENV.delete(name)] }
+      example.run
+    ensure
+      originals.each { |name, value| value.nil? ? ENV.delete(name) : (ENV[name] = value) }
+    end
+
+    it 'exposes eventbrite_sources from YAML when it is an array' do
+      sources = [{ 'type' => 'venue', 'id' => '100', 'endpoint' => '/v3/venues/100/events/' }]
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => sources).to_yaml)
+
+      expect(described_class.new.eventbrite_sources).to eq(sources)
+    end
+
+    it 'returns nil for eventbrite_sources when not an array' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => 'nope').to_yaml)
+
+      expect(described_class.new.eventbrite_sources).to be_nil
+    end
+
+    it 'reads eventbrite_sources_path from YAML' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources_path' => '/tmp/sources.json').to_yaml)
+
+      expect(described_class.new.eventbrite_sources_path).to eq('/tmp/sources.json')
+    end
+
+    it 'reads EVENTBRITE_SOURCES_PATH from ENV' do
+      ENV['EVENTBRITE_SOURCES_PATH'] = '/tmp/env-sources.json'
+
+      expect(described_class.new.eventbrite_sources_path).to eq('/tmp/env-sources.json')
+    end
+
+    it 'is disabled by default' do
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is disabled when credentials are present but no sources are configured' do
+      ENV['EVENTBRITE_PRIVATE_TOKEN'] = 'token'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is disabled when sources are configured but credentials are missing' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources_path' => '/tmp/sources.json').to_yaml)
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is enabled when private token and sources path are configured' do
+      ENV['EVENTBRITE_PRIVATE_TOKEN'] = 'token'
+      ENV['EVENTBRITE_SOURCES_PATH'] = '/tmp/sources.json'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(true)
+    end
+
+    it 'is enabled when client id/secret and YAML sources are configured' do
+      sources = [{ 'type' => 'venue', 'id' => '100', 'endpoint' => '/v3/venues/100/events/' }]
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => sources).to_yaml)
+      ENV['EVENTBRITE_CLIENT_ID'] = 'id'
+      ENV['EVENTBRITE_CLIENT_SECRET'] = 'secret'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(true)
+    end
+
+    it 'does not enable from unrelated lowercased env leakage' do
+      # apply_env_overrides lowercases all env keys into raw; ensure an unrelated
+      # key does not count as credential/source configuration.
+      ENV['EVENTBRITE_SOMETHING_ELSE'] = 'present'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
     end
   end
 end

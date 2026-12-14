@@ -229,12 +229,10 @@ module WeeklyLocalEvents
       when 'el paso'
         @lat = 31.7619
         @lng = -106.4850
-      when 'austin'
+      else
+        # Default to Austin, TX when the city is unknown or explicitly Austin.
         @lat = 30.2672
         @lng = -97.7431
-      else
-        @lat = 30.2672
-        @lng = -97.7431 # default: Austin, TX
       end
     end
 

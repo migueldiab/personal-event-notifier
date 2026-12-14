@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# These examples verify public behaviour while stubbing the scraper's internal
+# seams (sleep, fetch, parse_response) instead of performing I/O.
+# rubocop:disable RSpec/SubjectStub
 require 'spec_helper'
 require 'webmock/rspec'
 
@@ -194,10 +197,11 @@ RSpec.describe WeeklyLocalEvents::BaseScraper do
     it 'retries the whole budget, backing off between attempts' do
       stub_request(:get, events_url).to_return(status: 500)
 
-      expect(scraper).to receive(:sleep).with(0.25).ordered
-      expect(scraper).to receive(:sleep).with(0.5).ordered
+      sleeps = []
+      allow(scraper).to receive(:sleep) { |seconds| sleeps << seconds }
 
       expect { scraper.fetch(events_url) }.to raise_error(WeeklyLocalEvents::ScraperError)
+      expect(sleeps).to eq([0.25, 0.5])
       expect(a_request(:get, events_url)).to have_been_made.times(3)
     end
 
@@ -248,9 +252,10 @@ RSpec.describe WeeklyLocalEvents::BaseScraper do
       allow(single_attempt.config).to receive(:logger).and_return(logger)
       stub_request(:get, events_url).to_return(status: 500)
 
-      expect(single_attempt).not_to receive(:sleep)
+      allow(single_attempt).to receive(:sleep)
       expect { single_attempt.fetch(events_url) }
         .to raise_error(WeeklyLocalEvents::ScraperError, /Failed after 1 attempts/)
+      expect(single_attempt).not_to have_received(:sleep)
     end
 
     it 'never exceeds the configured retry budget' do
@@ -441,3 +446,4 @@ RSpec.describe WeeklyLocalEvents::BaseScraper do
     end
   end
 end
+# rubocop:enable RSpec/SubjectStub

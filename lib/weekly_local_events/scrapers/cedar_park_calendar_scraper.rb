@@ -153,7 +153,9 @@ module WeeklyLocalEvents
       # @return [Array(Date, String)]
       def parse_start(raw_start)
         stamp = Time.strptime(raw_start, '%Y-%m-%dT%H:%M:%S')
-        [Date.new(stamp.year, stamp.month, stamp.day), format('%02d:%02d', stamp.hour, stamp.min)]
+        date = Date.new(stamp.year, stamp.month, stamp.day)
+        time = format('%<hour>02d:%<minute>02d', hour: stamp.hour, minute: stamp.min)
+        [date, time]
       rescue ArgumentError
         [nil, nil]
       end
