@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "uri"
-require "yaml"
-require "weekly_local_events/headless_browser_fetcher"
+require 'uri'
+require 'yaml'
+require 'weekly_local_events/headless_browser_fetcher'
 
 module WeeklyLocalEvents
   # HTTP fetch pipeline that survives rate limits, bot protection and login
@@ -14,7 +14,7 @@ module WeeklyLocalEvents
   # an exception escaping the scraper.
   class AntiBotFetcher
     RETRYABLE_CODES = [429, 503].freeze
-    LOGIN_PATH = "/premium-signin"
+    LOGIN_PATH = '/premium-signin'
     MAX_REDIRECTS = 3
 
     BOT_MARKERS = [
@@ -116,7 +116,7 @@ module WeeklyLocalEvents
         return handle_success(response, url, current_url) if (200..299).cover?(code)
 
         if (300..399).cover?(code)
-          location = header(response, "Location")
+          location = header(response, 'Location')
           return login_wall(current_url) if login_path?(location)
           return blocked(url, "unexpected redirect #{code}") if location.nil? || redirects >= MAX_REDIRECTS
 
@@ -133,7 +133,7 @@ module WeeklyLocalEvents
         attempt += 1
       end
 
-      blocked(url, "retry budget exhausted")
+      blocked(url, 'retry budget exhausted')
     rescue StandardError => e
       blocked(url, "#{e.class}: #{e.message}")
     end
@@ -141,8 +141,8 @@ module WeeklyLocalEvents
     def handle_success(response, original_url, current_url)
       body = response.body.to_s
       return login_wall(current_url) if login_wall_body?(body)
-      return blocked(original_url, "bot protection challenge") if bot_challenge?(body)
-      return blocked(original_url, "no usable data in response body") unless usable_body?(body)
+      return blocked(original_url, 'bot protection challenge') if bot_challenge?(body)
+      return blocked(original_url, 'no usable data in response body') unless usable_body?(body)
 
       Result.new(status: :success, body: body, url: current_url)
     end
@@ -169,7 +169,7 @@ module WeeklyLocalEvents
     end
 
     def backoff_delay(retry_number, response)
-      retry_after = header(response, "Retry-After").to_s
+      retry_after = header(response, 'Retry-After').to_s
       return [retry_after.to_f, @max_backoff].min if retry_after.match?(/\A\d+(?:\.\d+)?\z/)
 
       raw = [@backoff_base * (2**(retry_number - 1)), @max_backoff].min
@@ -232,10 +232,10 @@ module WeeklyLocalEvents
     def read_fixture_body
       return File.read(@fixture_path) unless @fixture_path.match?(/\.(?:ya?ml)\z/i)
 
-      interactions = YAML.load_file(@fixture_path).fetch("http_interactions", [])
-      interaction = interactions.find { |item| item.dig("response", "status", "code").to_i == 200 } ||
+      interactions = YAML.load_file(@fixture_path).fetch('http_interactions', [])
+      interaction = interactions.find { |item| item.dig('response', 'status', 'code').to_i == 200 } ||
                     interactions.first
-      interaction&.dig("response", "body", "string")
+      interaction&.dig('response', 'body', 'string')
     end
 
     def usable_body?(body)

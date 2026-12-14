@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -31,13 +31,13 @@ module WeeklyLocalEvents
     # The "Load More" button has class "eds-btn--button eds-btn--neutral"
     # with text "Load more".
     class EventbriteAustinScraper < BaseScraper
-      BASE_URL = "https://www.eventbrite.com".freeze
-      EVENTS_PATH = "/d/tx--austin/events/".freeze
+      BASE_URL = 'https://www.eventbrite.com'
+      EVENTS_PATH = '/d/tx--austin/events/'
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "eventbrite_austin"
+        cfg[:name] = 'eventbrite_austin'
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         cfg[:rate_limit_delay] = 3.0
@@ -64,6 +64,7 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def parse_response(html)
         return [] if html.nil?
+
         doc = html.is_a?(String) ? parse_html(html) : html
         events_from_doc(doc)
       end
@@ -75,7 +76,7 @@ module WeeklyLocalEvents
       # @param date [Date] the date to fetch
       # @return [String]
       def build_events_url(date)
-        "#{EVENTS_PATH}?date=#{date.strftime('%Y-%m-%d')}"
+        "#{EVENTS_PATH}?date=#{date.strftime("%Y-%m-%d")}"
       end
 
       # Parse events from a Nokogiri document.
@@ -83,7 +84,7 @@ module WeeklyLocalEvents
       # @param doc [Nokogiri::HTML::Document]
       # @return [Array<Event>]
       def events_from_doc(doc)
-        event_nodes = doc.css("section.discover-vertical-event-card")
+        event_nodes = doc.css('section.discover-vertical-event-card')
         event_nodes.map { |node| parse_event_node(node) }.compact
       end
 
@@ -114,10 +115,10 @@ module WeeklyLocalEvents
           price: price,
           price_cents: price_cents,
           url: url,
-          source: "eventbrite_austin",
+          source: 'eventbrite_austin',
           description: description,
           image_url: image_url,
-          category: category,
+          category: category
         }
 
         Event.from_hash(event_hash)
@@ -130,14 +131,14 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element]
       # @return [String]
       def extract_title(node)
-        title_el = node.at_css("h3.event-card__clamp-line--two")
+        title_el = node.at_css('h3.event-card__clamp-line--two')
         return title_el.text.strip if title_el
 
         # Fallback: any h3 within the card
-        title_el = node.at_css("h3")
+        title_el = node.at_css('h3')
         return title_el.text.strip if title_el
 
-        ""
+        ''
       end
 
       # Extract the event date from a node.
@@ -146,12 +147,12 @@ module WeeklyLocalEvents
       # @return [Date, nil]
       def extract_date(node)
         # Try the date/time paragraph: "Sat, Dec 5 • 5:30 PM"
-        date_time_el = node.at_css("p.Typography_body-md-bold__10ijx")
+        date_time_el = node.at_css('p.Typography_body-md-bold__10ijx')
         return nil unless date_time_el
 
         text = date_time_el.text.strip
         # Extract date portion before the bullet separator
-        date_str = text.split("•").first.strip
+        date_str = text.split('•').first.strip
         normalize_date(date_str)
       end
 
@@ -161,12 +162,12 @@ module WeeklyLocalEvents
       # @return [String, nil]
       def extract_time(node)
         # Try the date/time paragraph: "Sat, Dec 5 • 5:30 PM"
-        date_time_el = node.at_css("p.Typography_body-md-bold__10ijx")
+        date_time_el = node.at_css('p.Typography_body-md-bold__10ijx')
         return nil unless date_time_el
 
         text = date_time_el.text.strip
         # Extract time portion after the bullet separator
-        parts = text.split("•")
+        parts = text.split('•')
         return nil if parts.length < 2
 
         time_str = parts[1].strip
@@ -189,14 +190,14 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element]
       # @return [String]
       def extract_venue_text(node)
-        venue_el = node.at_css("p.event-card__clamp-line--one")
+        venue_el = node.at_css('p.event-card__clamp-line--one')
         return venue_el.text.strip if venue_el
 
         # Fallback: any p with location-like text
-        venue_el = node.at_css("p.Typography_body-md__10ijx")
+        venue_el = node.at_css('p.Typography_body-md__10ijx')
         return venue_el.text.strip if venue_el
 
-        ""
+        ''
       end
 
       # Extract the price from a node.
@@ -206,11 +207,11 @@ module WeeklyLocalEvents
       def extract_price(node)
         # Eventbrite renders prices via JS, so they may not be in the initial HTML.
         # Check the price wrapper for actual text (not skeleton).
-        price_el = node.at_css("div.DiscoverVerticalEventCard-module__priceWrapper___usWo6")
+        price_el = node.at_css('div.DiscoverVerticalEventCard-module__priceWrapper___usWo6')
         return nil unless price_el
 
         # Skip if it's a loading skeleton
-        return nil if price_el.at_css(".shimmer-effect")
+        return nil if price_el.at_css('.shimmer-effect')
 
         text = price_el.text.strip
         return nil if text.empty?
@@ -223,19 +224,17 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_url(node)
-        link_el = node.at_css("a.event-card-link")
+        link_el = node.at_css('a.event-card-link')
         return nil unless link_el
 
-        href = link_el["href"]
+        href = link_el['href']
         return nil unless href
 
         # Resolve relative URLs
-        if href.start_with?("/")
+        if href.start_with?('/')
           "#{BASE_URL}#{href}"
-        elsif href.start_with?("http://", "https://")
+        elsif href.start_with?('http://', 'https://')
           href
-        else
-          nil
         end
       end
 
@@ -243,7 +242,7 @@ module WeeklyLocalEvents
       #
       # @param node [Nokogiri::XML::Element]
       # @return [String, nil]
-      def extract_description(node)
+      def extract_description(_node)
         # Eventbrite doesn't include descriptions in the card HTML.
         # We could fetch the event page for details, but that's expensive.
         # Return nil for now.
@@ -255,15 +254,15 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_category(node)
-        card = node.at_css("div.event-card")
+        card = node.at_css('div.event-card')
         return nil unless card
 
-        category = card["data-event-category"]
+        category = card['data-event-category']
         return nil unless category
 
         # Convert "food-and-drink" to "Food and drink"
-        parts = category.split("-")
-        parts.map.with_index { |part, i| i == 0 ? part.capitalize : part }.join(" ")
+        parts = category.split('-')
+        parts.map.with_index { |part, i| i == 0 ? part.capitalize : part }.join(' ')
       end
 
       # Extract the event image URL from a node.
@@ -271,17 +270,17 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_image_url(node)
-        img_el = node.at_css("img.event-card-image")
+        img_el = node.at_css('img.event-card-image')
         return nil unless img_el
 
-        src = img_el["src"]
+        src = img_el['src']
         return nil unless src
 
         # Use the largest available image
-        srcSet = img_el["srcSet"]
+        srcSet = img_el['srcSet']
         if srcSet
           # Parse srcSet for the largest image
-          largest = srcSet.split(",").map(&:strip).sort_by do |part|
+          largest = srcSet.split(',').map(&:strip).sort_by do |part|
             part.match(/\s*(\d+)w\s*$/)&.[](1)&.to_i || 0
           end.last
           return largest.split(/\s+/).first if largest
@@ -295,9 +294,10 @@ module WeeklyLocalEvents
       # @param doc [Nokogiri::HTML::Document]
       # @return [Boolean]
       def has_load_more?(doc)
-        load_more = doc.at_css("button.eds-btn--button.eds-btn--neutral")
+        load_more = doc.at_css('button.eds-btn--button.eds-btn--neutral')
         return false unless load_more
-        load_more.text.include?("Load more")
+
+        load_more.text.include?('Load more')
       end
     end
   end

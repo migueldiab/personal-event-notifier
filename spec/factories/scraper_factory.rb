@@ -3,9 +3,9 @@
 FactoryBot.define do
   # The registry stores scraper *classes* and builds instances on demand, so
   # this factory returns a BaseScraper subclass rather than an instance.
-  factory :test_scraper_class, class: "Class" do
+  factory :test_scraper_class, class: 'Class' do
     transient do
-      scraper_name { "test_scraper" }
+      scraper_name { 'test_scraper' }
       scraper_events { [] }
       scraper_url { nil }
     end

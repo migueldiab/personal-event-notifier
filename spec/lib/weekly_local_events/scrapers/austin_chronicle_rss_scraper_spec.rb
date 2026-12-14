@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-require "spec_helper"
-require "webmock/rspec"
-require "weekly_local_events/scrapers/austin_chronicle_rss_scraper"
+require 'spec_helper'
+require 'webmock/rspec'
+require 'weekly_local_events/scrapers/austin_chronicle_rss_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:config_with_range) do
-    { name: "austin_chronicle_rss", base_url: "https://www.austinchronicle.com",
-      user_agent: "TestBot/1.0" }
+    { name: 'austin_chronicle_rss', base_url: 'https://www.austinchronicle.com',
+      user_agent: 'TestBot/1.0' }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -108,115 +108,115 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
     XML
   end
 
-  describe "#initialize" do
-    it "sets the name to austin_chronicle_rss" do
-      expect(scraper.name).to eq("austin_chronicle_rss")
+  describe '#initialize' do
+    it 'sets the name to austin_chronicle_rss' do
+      expect(scraper.name).to eq('austin_chronicle_rss')
     end
 
-    it "sets the base_url to the Austin Chronicle URL" do
-      expect(scraper.base_url).to eq("https://www.austinchronicle.com")
+    it 'sets the base_url to the Austin Chronicle URL' do
+      expect(scraper.base_url).to eq('https://www.austinchronicle.com')
     end
 
-    it "sets a proper user agent" do
-      expect(scraper.user_agent).to include("WeeklyLocalEvents")
+    it 'sets a proper user agent' do
+      expect(scraper.user_agent).to include('WeeklyLocalEvents')
     end
 
-    it "inherits from BaseScraper" do
+    it 'inherits from BaseScraper' do
       expect(scraper).to be_a(WeeklyLocalEvents::BaseScraper)
     end
   end
 
-  describe "#parse_response" do
-    it "parses RSS items into events" do
+  describe '#parse_response' do
+    it 'parses RSS items into events' do
       events = scraper.parse_response(sample_rss)
       expect(events).to be_an(Array)
       expect(events.size).to eq(3)
     end
 
-    it "extracts title from RSS items" do
+    it 'extracts title from RSS items' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].title).to eq("Live Jazz Night at Continental Club")
-      expect(events[1].title).to eq("Free Open Mic Night")
-      expect(events[2].title).to eq("Concert at ACL Live")
+      expect(events[0].title).to eq('Live Jazz Night at Continental Club')
+      expect(events[1].title).to eq('Free Open Mic Night')
+      expect(events[2].title).to eq('Concert at ACL Live')
     end
 
-    it "extracts date from pubDate" do
+    it 'extracts date from pubDate' do
       events = scraper.parse_response(sample_rss)
       expect(events[0].date).to eq(Date.new(2026, 11, 25))
       expect(events[1].date).to eq(Date.new(2026, 11, 26))
       expect(events[2].date).to eq(Date.new(2026, 11, 27))
     end
 
-    it "extracts URL from link element" do
+    it 'extracts URL from link element' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].url).to eq("https://www.austinchronicle.com/music/live-jazz-night-continental-club/")
-      expect(events[1].url).to eq("https://www.austinchronicle.com/arts/free-open-mic-night/")
+      expect(events[0].url).to eq('https://www.austinchronicle.com/music/live-jazz-night-continental-club/')
+      expect(events[1].url).to eq('https://www.austinchronicle.com/arts/free-open-mic-night/')
     end
 
-    it "extracts description and strips HTML tags" do
+    it 'extracts description and strips HTML tags' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].description).to include("An evening of live jazz")
-      expect(events[0].description).not_to include("<p>")
-      expect(events[0].description).to include("Doors at 8pm")
+      expect(events[0].description).to include('An evening of live jazz')
+      expect(events[0].description).not_to include('<p>')
+      expect(events[0].description).to include('Doors at 8pm')
     end
 
-    it "extracts categories as tags" do
+    it 'extracts categories as tags' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].tags).to eq(["Music", "Jazz"])
-      expect(events[1].tags).to eq(["Arts", "Open Mic"])
+      expect(events[0].tags).to eq(%w[Music Jazz])
+      expect(events[1].tags).to eq(['Arts', 'Open Mic'])
     end
 
-    it "sets source to austin_chronicle_rss" do
+    it 'sets source to austin_chronicle_rss' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].source).to eq("austin_chronicle_rss")
+      expect(events[0].source).to eq('austin_chronicle_rss')
     end
 
-    it "sets venue to placeholder for RSS events (no venue in RSS feed)" do
+    it 'sets venue to placeholder for RSS events (no venue in RSS feed)' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].venue.name).to eq("The Austin Chronicle (RSS)")
+      expect(events[0].venue.name).to eq('The Austin Chronicle (RSS)')
     end
 
-    it "sets price to nil (RSS has no price data)" do
+    it 'sets price to nil (RSS has no price data)' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].price).to eq("")
+      expect(events[0].price).to eq('')
     end
 
-    it "sets time to nil (RSS has no time data)" do
+    it 'sets time to nil (RSS has no time data)' do
       events = scraper.parse_response(sample_rss)
-      expect(events[0].time).to eq("")
+      expect(events[0].time).to eq('')
     end
 
-    it "returns empty array for empty RSS" do
+    it 'returns empty array for empty RSS' do
       events = scraper.parse_response(sample_rss_empty)
       expect(events).to be_empty
     end
 
-    it "returns empty array for nil input" do
+    it 'returns empty array for nil input' do
       events = scraper.parse_response(nil)
       expect(events).to be_empty
     end
 
-    it "returns empty array for empty XML string" do
-      events = scraper.parse_response("<xml></xml>")
+    it 'returns empty array for empty XML string' do
+      events = scraper.parse_response('<xml></xml>')
       expect(events).to be_empty
     end
 
-    it "handles items without categories" do
+    it 'handles items without categories' do
       events = scraper.parse_response(sample_rss_no_categories)
       expect(events.size).to eq(1)
       expect(events[0].tags).to eq([])
     end
 
-    it "strips HTML from descriptions" do
+    it 'strips HTML from descriptions' do
       events = scraper.parse_response(sample_rss_html_description)
-      expect(events[0].description).to include("Bold text")
-      expect(events[0].description).to include("italic text")
-      expect(events[0].description).not_to include("<figure>")
-      expect(events[0].description).not_to include("<img")
-      expect(events[0].description).not_to include("<a href")
+      expect(events[0].description).to include('Bold text')
+      expect(events[0].description).to include('italic text')
+      expect(events[0].description).not_to include('<figure>')
+      expect(events[0].description).not_to include('<img')
+      expect(events[0].description).not_to include('<a href')
     end
 
-    it "handles relative URLs" do
+    it 'handles relative URLs' do
       xml = <<~XML
         <?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0">
@@ -233,22 +233,36 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
         </rss>
       XML
       events = scraper.parse_response(xml)
-      expect(events[0].url).to eq("https://www.austinchronicle.com/events/relative-url/")
+      expect(events[0].url).to eq('https://www.austinchronicle.com/events/relative-url/')
     end
   end
 
-  describe "#events" do
-    it "returns an array of Event objects when fetch succeeds" do
-      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
-        .to_return(status: 200, body: sample_rss, headers: { "Content-Type" => "application/rss+xml" })
+  describe '#events' do
+    it 'returns an array of Event objects when fetch succeeds' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
+        .to_return(status: 200, body: sample_rss, headers: { 'Content-Type' => 'application/rss+xml' })
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
 
-    it "handles network failures gracefully" do
-      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+    it 'reads retries and the user agent from a Config, not only a Hash' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
+        .to_return(status: 200, body: sample_rss, headers: { 'Content-Type' => 'application/rss+xml' })
+
+      # `scraper` is built from a Config instance; Config is not a Hash, so
+      # indexing it in #fetch_raw raised NoMethodError and the source returned
+      # no events in production while the hash-configured examples passed.
+      body = scraper.send(:fetch_raw, 'https://www.austinchronicle.com/rss/chronic.xml')
+
+      expect(body).to include('<item>')
+      expect(a_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
+        .with(headers: { 'User-Agent' => scraper.user_agent })).to have_been_made.once
+    end
+
+    it 'handles network failures gracefully' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
         .to_raise(Errno::ECONNREFUSED)
 
       events = scraper_with_range.events
@@ -256,8 +270,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 404 gracefully" do
-      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+    it 'handles HTTP 404 gracefully' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
         .to_return(status: 404)
 
       events = scraper_with_range.events
@@ -265,8 +279,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 429 (rate limit) gracefully" do
-      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+    it 'handles HTTP 429 (rate limit) gracefully' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
         .to_return(status: 429)
 
       events = scraper_with_range.events
@@ -274,8 +288,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 500 gracefully" do
-      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+    it 'handles HTTP 500 gracefully' do
+      stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
         .to_return(status: 500)
 
       events = scraper_with_range.events
@@ -284,8 +298,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
     end
   end
 
-  describe "#extract_creator" do
-    it "extracts dc:creator text" do
+  describe '#extract_creator' do
+    it 'extracts dc:creator text' do
       xml = <<~XML
         <?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0">
@@ -303,12 +317,12 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
         </rss>
       XML
       events = scraper.parse_response(xml)
-      expect(events[0].title).to eq("Test")
+      expect(events[0].title).to eq('Test')
     end
   end
 
-  describe "#parse_response with malformed date" do
-    it "handles invalid pubDate gracefully" do
+  describe '#parse_response with malformed date' do
+    it 'handles invalid pubDate gracefully' do
       xml = <<~XML
         <?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0">

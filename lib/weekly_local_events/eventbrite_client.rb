@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "httparty"
-require "json"
-require "uri"
+require 'httparty'
+require 'json'
+require 'uri'
 
 module WeeklyLocalEvents
   # OAuth client for the Eventbrite API v3.
@@ -18,9 +18,9 @@ module WeeklyLocalEvents
     class MissingCredentialsError < Error; end
     class AuthenticationError < Error; end
 
-    TOKEN_URL = "https://www.eventbrite.com/oauth/token"
-    AUTHORIZE_URL = "https://www.eventbrite.com/oauth/authorize"
-    API_BASE_URL = "https://www.eventbriteapi.com"
+    TOKEN_URL = 'https://www.eventbrite.com/oauth/token'
+    AUTHORIZE_URL = 'https://www.eventbrite.com/oauth/authorize'
+    API_BASE_URL = 'https://www.eventbriteapi.com'
 
     attr_reader :client_id, :client_secret, :redirect_uri, :private_token
 
@@ -29,10 +29,10 @@ module WeeklyLocalEvents
     # @return [EventbriteClient]
     def self.from_env
       new(
-        client_id: ENV.fetch("EVENTBRITE_CLIENT_ID", nil),
-        client_secret: ENV.fetch("EVENTBRITE_CLIENT_SECRET", nil),
-        redirect_uri: ENV.fetch("EVENTBRITE_REDIRECT_URI", nil),
-        private_token: ENV.fetch("EVENTBRITE_PRIVATE_TOKEN", nil)
+        client_id: ENV.fetch('EVENTBRITE_CLIENT_ID', nil),
+        client_secret: ENV.fetch('EVENTBRITE_CLIENT_SECRET', nil),
+        redirect_uri: ENV.fetch('EVENTBRITE_REDIRECT_URI', nil),
+        private_token: ENV.fetch('EVENTBRITE_PRIVATE_TOKEN', nil)
       )
     end
 
@@ -61,7 +61,7 @@ module WeeklyLocalEvents
     # @return [String]
     def authorization_url(state: nil)
       params = {
-        response_type: "code",
+        response_type: 'code',
         client_id: client_id,
         redirect_uri: redirect_uri
       }
@@ -77,14 +77,14 @@ module WeeklyLocalEvents
     # @raise [MissingCredentialsError] when credentials or code are absent
     # @raise [AuthenticationError] when Eventbrite rejects the exchange
     def exchange_code(code, redirect_uri: self.redirect_uri)
-      raise MissingCredentialsError, "Client ID, client secret and authorization code are required" if
+      raise MissingCredentialsError, 'Client ID, client secret and authorization code are required' if
         missing_oauth_credentials?(code)
 
       response = HTTParty.post(
         TOKEN_URL,
-        headers: { "Content-Type" => "application/x-www-form-urlencoded" },
+        headers: { 'Content-Type' => 'application/x-www-form-urlencoded' },
         body: URI.encode_www_form(
-          grant_type: "authorization_code",
+          grant_type: 'authorization_code',
           client_id: client_id,
           client_secret: client_secret,
           code: code,
@@ -133,7 +133,7 @@ module WeeklyLocalEvents
     def get_response(path, query: {})
       HTTParty.get(
         "#{API_BASE_URL}#{path}",
-        headers: { "Authorization" => "Bearer #{access_token}" },
+        headers: { 'Authorization' => "Bearer #{access_token}" },
         query: query
       )
     end
@@ -146,13 +146,13 @@ module WeeklyLocalEvents
 
     def token_from(response)
       body = response.parsed_response
-      token = body.is_a?(Hash) ? body["access_token"] : nil
+      token = body.is_a?(Hash) ? body['access_token'] : nil
       return token if response.success? && !token.to_s.empty?
 
       message = "Eventbrite token request failed (#{response.code})"
-      detail = body.is_a?(Hash) ? (body["error_description"] || body["error"]) : nil
+      detail = body.is_a?(Hash) ? (body['error_description'] || body['error']) : nil
       message += ": #{detail}" if detail
-      message += ": response did not include access_token" if response.success?
+      message += ': response did not include access_token' if response.success?
       raise AuthenticationError, message
     end
   end

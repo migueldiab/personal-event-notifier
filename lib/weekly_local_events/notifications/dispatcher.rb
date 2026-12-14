@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "telegram/bot"
+require 'telegram/bot'
 
 module WeeklyLocalEvents
   module Notifications
@@ -18,10 +18,10 @@ module WeeklyLocalEvents
         message = build_message(events)
         Telegram::Bot::Client.run(token: config.telegram_token) do |bot|
           bot.execute(Telegram::Bot::Types::SendMessage.new(
-            chat_id: config.telegram_channel_id,
-            text: message,
-            parse_mode: "HTML"
-          ))
+                        chat_id: config.telegram_channel_id,
+                        text: message,
+                        parse_mode: 'HTML'
+                      ))
         end
       end
 
@@ -29,13 +29,13 @@ module WeeklyLocalEvents
 
       def build_message(events)
         lines = ["📅 *Upcoming Events (next #{config.lookahead_days} days):*"]
-        lines << ""
+        lines << ''
         events.each do |event|
           lines << "*#{event.title}*"
           lines << "📆 #{event.date}"
           lines << "📍 #{event.location}"
           lines << "📺 #{event.broadcast_info}" unless event.broadcast_info.empty?
-          lines << ""
+          lines << ''
         end
         lines.join("\n")
       end

@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-require "spec_helper"
-require "webmock/rspec"
-require "weekly_local_events/scrapers/eventbrite_austin_scraper"
+require 'spec_helper'
+require 'webmock/rspec'
+require 'weekly_local_events/scrapers/eventbrite_austin_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
-    { name: "eventbrite_austin", base_url: "https://www.eventbrite.com",
-      date_range: date_range, user_agent: "TestBot/1.0", rate_limit_delay: 0.1 }
+    { name: 'eventbrite_austin', base_url: 'https://www.eventbrite.com',
+      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0.1 }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -95,105 +95,105 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
     HTML
   end
 
-  describe "#initialize" do
-    it "sets the name to eventbrite_austin" do
-      expect(scraper.name).to eq("eventbrite_austin")
+  describe '#initialize' do
+    it 'sets the name to eventbrite_austin' do
+      expect(scraper.name).to eq('eventbrite_austin')
     end
 
-    it "sets the base_url to the Eventbrite URL" do
-      expect(scraper.base_url).to eq("https://www.eventbrite.com")
+    it 'sets the base_url to the Eventbrite URL' do
+      expect(scraper.base_url).to eq('https://www.eventbrite.com')
     end
 
-    it "sets a proper user agent" do
-      expect(scraper.user_agent).to include("WeeklyLocalEvents")
+    it 'sets a proper user agent' do
+      expect(scraper.user_agent).to include('WeeklyLocalEvents')
     end
 
-    it "inherits from BaseScraper" do
+    it 'inherits from BaseScraper' do
       expect(scraper).to be_a(WeeklyLocalEvents::BaseScraper)
     end
 
-    it "sets rate_limit_delay to 3.0" do
+    it 'sets rate_limit_delay to 3.0' do
       expect(scraper.rate_limit_delay).to eq(3.0)
     end
   end
 
-  describe "#parse_response" do
-    it "parses event listings from HTML" do
+  describe '#parse_response' do
+    it 'parses event listings from HTML' do
       events = scraper.parse_response(sample_html)
       expect(events).to be_an(Array)
       expect(events.size).to eq(2)
     end
 
-    it "extracts title from event listings" do
+    it 'extracts title from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].title).to eq("Meet the Winemaker: A Louis Roederer Four-Course Paired Dinner")
-      expect(events[1].title).to eq("SOUNDCHECK")
+      expect(events[0].title).to eq('Meet the Winemaker: A Louis Roederer Four-Course Paired Dinner')
+      expect(events[1].title).to eq('SOUNDCHECK')
     end
 
-    it "extracts date from event listings" do
+    it 'extracts date from event listings' do
       events = scraper.parse_response(sample_html)
       expect(events[0].date).to eq(Date.new(2026, 12, 5))
       expect(events[1].date).to eq(Date.new(2026, 12, 12))
     end
 
-    it "extracts time from event listings" do
+    it 'extracts time from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].time).to eq("17:30")
-      expect(events[1].time).to eq("19:00")
+      expect(events[0].time).to eq('17:30')
+      expect(events[1].time).to eq('19:00')
     end
 
-    it "extracts venue from event listings" do
+    it 'extracts venue from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].venue.name).to eq("Central Market Austin North Lamar")
-      expect(events[1].venue.name).to eq("The Royale Room")
+      expect(events[0].venue.name).to eq('Central Market Austin North Lamar')
+      expect(events[1].venue.name).to eq('The Royale Room')
     end
 
-    it "extracts URL from event listings" do
+    it 'extracts URL from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].url).to eq("https://www.eventbrite.com/e/meet-the-winemaker-a-louis-roederer-four-course-paired-dinner-tickets-1996475889128")
-      expect(events[1].url).to eq("https://www.eventbrite.com/e/soundcheck-tickets-2003689538347")
+      expect(events[0].url).to eq('https://www.eventbrite.com/e/meet-the-winemaker-a-louis-roederer-four-course-paired-dinner-tickets-1996475889128')
+      expect(events[1].url).to eq('https://www.eventbrite.com/e/soundcheck-tickets-2003689538347')
     end
 
-    it "extracts category from event listings" do
+    it 'extracts category from event listings' do
       events = scraper.parse_response(sample_html)
-      expect(events[0].category).to eq("Food and drink")
-      expect(events[1].category).to eq("Music")
+      expect(events[0].category).to eq('Food and drink')
+      expect(events[1].category).to eq('Music')
     end
 
-    it "handles free events" do
+    it 'handles free events' do
       events = scraper.parse_response(sample_html_free)
-      expect(events[0].price).to eq("Free")
+      expect(events[0].price).to eq('Free')
       expect(events[0].price_cents).to eq(0)
     end
 
-    it "handles paid events" do
+    it 'handles paid events' do
       events = scraper.parse_response(sample_html)
       expect(events[0].price_cents).to eq(7500)
     end
 
-    it "handles events without price (skeleton)" do
+    it 'handles events without price (skeleton)' do
       events = scraper.parse_response(sample_html)
       expect(events[1].price).to be_empty
       expect(events[1].price_cents).to be_nil
     end
 
-    it "handles events without venue" do
+    it 'handles events without venue' do
       events = scraper.parse_response(sample_html_no_venue)
-      expect(events[0].title).to eq("The MI5 Archive: Official Secrets")
+      expect(events[0].title).to eq('The MI5 Archive: Official Secrets')
       expect(events[0].venue).to be_nil
     end
 
-    it "returns empty array for empty HTML" do
-      events = scraper.parse_response("<html><body></body></html>")
+    it 'returns empty array for empty HTML' do
+      events = scraper.parse_response('<html><body></body></html>')
       expect(events).to be_empty
     end
 
-    it "returns empty array for nil input" do
+    it 'returns empty array for nil input' do
       events = scraper.parse_response(nil)
       expect(events).to be_empty
     end
 
-    it "skips events without a title" do
+    it 'skips events without a title' do
       html_no_title = <<~HTML
         <!DOCTYPE html>
         <html lang="en-us">
@@ -211,17 +211,17 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
     end
   end
 
-  describe "#events" do
-    it "returns an array of Event objects" do
+  describe '#events' do
+    it 'returns an array of Event objects' do
       stub_request(:get, %r{https://www.eventbrite.com/d/tx--austin/events/\?date=\d{4}-\d{2}-\d{2}})
-        .to_return(status: 200, body: sample_html, headers: { "Content-Type" => "text/html" })
+        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
 
-    it "handles network failures gracefully" do
+    it 'handles network failures gracefully' do
       stub_request(:get, %r{https://www.eventbrite.com/d/tx--austin/events/\?date=\d{4}-\d{2}-\d{2}})
         .to_raise(Errno::ECONNREFUSED)
 
@@ -230,7 +230,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 404 gracefully" do
+    it 'handles HTTP 404 gracefully' do
       stub_request(:get, %r{https://www.eventbrite.com/d/tx--austin/events/\?date=\d{4}-\d{2}-\d{2}})
         .to_return(status: 404)
 
@@ -239,7 +239,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
       expect(events).to be_empty
     end
 
-    it "handles HTTP 429 (rate limit) gracefully" do
+    it 'handles HTTP 429 (rate limit) gracefully' do
       stub_request(:get, %r{https://www.eventbrite.com/d/tx--austin/events/\?date=\d{4}-\d{2}-\d{2}})
         .to_return(status: 429)
 
@@ -249,35 +249,35 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
     end
   end
 
-  describe "#build_events_url" do
-    it "builds correct URL for a given date" do
+  describe '#build_events_url' do
+    it 'builds correct URL for a given date' do
       date = Date.new(2026, 11, 25)
       url = scraper.send(:build_events_url, date)
-      expect(url).to eq("/d/tx--austin/events/?date=2026-11-25")
+      expect(url).to eq('/d/tx--austin/events/?date=2026-11-25')
     end
   end
 
-  describe "#normalize_price" do
-    it "handles free events" do
-      expect(scraper.normalize_price("Free")).to eq(0)
-      expect(scraper.normalize_price("FREE")).to eq(0)
+  describe '#normalize_price' do
+    it 'handles free events' do
+      expect(scraper.normalize_price('Free')).to eq(0)
+      expect(scraper.normalize_price('FREE')).to eq(0)
     end
 
-    it "handles simple prices" do
-      expect(scraper.normalize_price("$75")).to eq(7500)
-      expect(scraper.normalize_price("25")).to eq(2500)
+    it 'handles simple prices' do
+      expect(scraper.normalize_price('$75')).to eq(7500)
+      expect(scraper.normalize_price('25')).to eq(2500)
     end
   end
 
-  describe "#normalize_time" do
-    it "converts 12h to 24h format" do
-      expect(scraper.normalize_time("5:30 PM")).to eq("17:30")
-      expect(scraper.normalize_time("7:00 PM")).to eq("19:00")
+  describe '#normalize_time' do
+    it 'converts 12h to 24h format' do
+      expect(scraper.normalize_time('5:30 PM')).to eq('17:30')
+      expect(scraper.normalize_time('7:00 PM')).to eq('19:00')
     end
 
-    it "handles midnight and noon" do
-      expect(scraper.normalize_time("12:00 AM")).to eq("00:00")
-      expect(scraper.normalize_time("12:00 PM")).to eq("12:00")
+    it 'handles midnight and noon' do
+      expect(scraper.normalize_time('12:00 AM')).to eq('00:00')
+      expect(scraper.normalize_time('12:00 PM')).to eq('12:00')
     end
   end
 end

@@ -10,13 +10,15 @@ module WeeklyLocalEvents
   #   summary.total              # => 42
   #   summary.sources            # => { austin_chronicle: 15, do512: 27 }
   #   summary.to_h               # => { total: 42, sources: { ... } }
+  #   summary.notification       # => NotificationResult (nil if not attempted)
   class Summary
-    attr_reader :total, :sources, :events
+    attr_reader :total, :sources, :events, :notification
 
-    def initialize(total:, sources:, events: [])
+    def initialize(total:, sources:, events: [], notification: nil)
       @total = total
       @sources = sources
       @events = events
+      @notification = notification
     end
 
     def to_h

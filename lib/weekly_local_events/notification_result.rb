@@ -27,6 +27,7 @@ module WeeklyLocalEvents
 
     def to_s
       return "NotificationResult(OK: #{events_sent} events)" if success?
+
       "NotificationResult(FAILED: #{error})"
     end
 

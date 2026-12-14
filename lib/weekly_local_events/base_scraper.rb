@@ -71,26 +71,28 @@ module WeeklyLocalEvents
   #     end
   #   end
   class BaseScraper
+    # Redirects are followed (several listings sites 301 to a canonical URL),
+    # but a host that bounces back and forth must not stall the digest.
+    MAX_REDIRECTS = 3
+
     attr_reader :name, :base_url, :date_range, :rate_limit_delay,
                 :max_retries, :user_agent, :headers, :cookies, :config
 
     def initialize(config = {})
-      if config.is_a?(Config)
-        @config = config
-      elsif config.is_a?(Hash)
-        @config = Config.new
-      else
-        @config = Config.new
-      end
+      # A Hash (or anything that is not already a Config) must not drag in the
+      # CLI's credential validation: scraping needs timeouts and retries only.
+      @config = config.is_a?(Config) ? config : Config.defaults_only
       cfg = config.is_a?(Hash) ? config : {}
-      @name = (cfg[:name] || cfg["name"] || self.class.name.to_s.split("::").last).to_s
-      @base_url = cfg[:base_url] || cfg["base_url"] || ""
-      @date_range = (cfg[:date_range] || (cfg[:date_range_days] && DateRange.from_days(cfg[:date_range_days]))) || DateRange.from_days(@config.date_range_days)
+      @name = (cfg[:name] || cfg['name'] || self.class.name.to_s.split('::').last).to_s
+      @base_url = cfg[:base_url] || cfg['base_url'] || ''
+      @date_range = cfg[:date_range] ||
+                    (cfg[:date_range_days] && DateRange.from_days(cfg[:date_range_days])) ||
+                    DateRange.from_days(@config.date_range_days)
       @rate_limit_delay = (cfg[:rate_limit_delay] || cfg[:request_delay] || 2.0).to_f
       @max_retries = (cfg[:max_retries] || @config.max_retries || 3).to_i
       @user_agent = cfg[:user_agent] || cfg[:useragent] || "WeeklyLocalEvents/#{VERSION}"
-      @headers = (cfg[:headers] || cfg["headers"] || {}).to_h
-      @cookies = (cfg[:cookies] || cfg["cookies"] || {}).to_h
+      @headers = (cfg[:headers] || cfg['headers'] || {}).to_h
+      @cookies = (cfg[:cookies] || cfg['cookies'] || {}).to_h
     end
 
     # Main entry point — returns all events for this scraper.
@@ -111,13 +113,15 @@ module WeeklyLocalEvents
     # Fetch a URL and return a Nokogiri::HTML document.
     #
     # Handles retries with exponential backoff, rate limiting,
-    # and various error conditions (network, HTTP, parse).
+    # and various error conditions (network, HTTP, parse). A 3xx response is
+    # followed to its Location for up to MAX_REDIRECTS hops instead of failing.
     #
     # @param url [String] the URL to fetch
     # @return [Nokogiri::HTML::Document]
     # @raise [NotFoundError] on 404
     # @raise [RateLimitError] on 429
     # @raise [ScraperError] on other HTTP errors
+    # @raise [ScraperError] when redirects exceed MAX_REDIRECTS
     # @raise [ScraperError] on network errors after retries
     def fetch(url)
       uri = URI(url)
@@ -125,42 +129,28 @@ module WeeklyLocalEvents
 
       last_error = nil
       attempts = 0
+      budget = max_retries.positive? ? max_retries : 1
 
-      while attempts < max_retries
+      while attempts < budget
         attempts += 1
-        break if attempts > 1
-
-        sleep(rate_limit_delay) if attempts > 1
 
         begin
-          response = perform_request(uri)
-
-          case response
-          when Net::HTTPSuccess
-            return parse_html(response.body)
-          when Net::HTTPNotFound
-            raise NotFoundError, "Not found: #{url}"
-          when Net::HTTPTooManyRequests
-            raise RateLimitError, "Rate limited: #{url} (attempt #{attempts})"
-          else
-            raise ScraperError, "HTTP #{response.code}: #{url}"
-          end
-        rescue RateLimitError => e
-          last_error = e
+          return perform_fetch(uri)
+        rescue RateLimitError, NotFoundError
+          # A rate limit or a missing page will not fix itself on a retry.
           raise
         rescue StandardError => e
           last_error = e
-          log_error "Attempt #{attempts}/#{max_retries} failed for #{url}: #{e.class} - #{e.message}"
+          log_error "Attempt #{attempts}/#{budget} failed for #{url}: #{e.class} - #{e.message}"
+          break if attempts >= budget
 
-          if attempts < max_retries
-            backoff = (2**(attempts - 1)) * rate_limit_delay
-            log_info "Retrying in #{backoff.round(1)}s..."
-            sleep(backoff)
-          end
+          backoff = (2**(attempts - 1)) * rate_limit_delay
+          log_info "Retrying in #{backoff.round(1)}s..."
+          sleep(backoff)
         end
       end
 
-      raise ScraperError, "Failed after #{max_retries} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
+      raise ScraperError, "Failed after #{budget} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
     end
 
     # Parse an HTML response into Event instances.
@@ -202,20 +192,20 @@ module WeeklyLocalEvents
       return 0 if price_string.nil?
 
       s = price_string.to_s.strip.downcase
-      return 0 if s.empty? || s == "free" || s == "tbd" || s == "tba"
+      return 0 if s.empty? || s == 'free' || s == 'tbd' || s == 'tba'
 
       # Remove currency symbols and whitespace
-      s = s.gsub(/[$€£₹]/, "").gsub(/\s+/, "")
+      s = s.gsub(/[$€£₹]/, '').gsub(/\s+/, '')
 
       # Handle ranges: "10-50", "10 to 50", "10–50"
-      if s.include?("-") || s.include?("to")
+      if s.include?('-') || s.include?('to')
         parts = s.split(/[-–]|to/i)
         # Return the minimum price in the range
         s = parts.first.to_s
       end
 
       # Strip non-numeric except decimal point
-      s = s.gsub(/[^0-9.]/, "")
+      s = s.gsub(/[^0-9.]/, '')
       return 0 if s.empty?
 
       dollars = s.to_f
@@ -236,41 +226,39 @@ module WeeklyLocalEvents
 
       # Handle relative dates
       case s.downcase
-      when "today"
+      when 'today'
         return Date.today
-      when "tomorrow"
+      when 'tomorrow'
         return Date.tomorrow
-      when "yesterday"
+      when 'yesterday'
         return Date.yesterday
       end
 
       # Try multiple date formats
       formats = [
-        "%Y-%m-%d",
-        "%m/%d/%Y",
-        "%m-%d-%Y",
-        "%d/%m/%Y",
-        "%B %d, %Y",       # December 01, 2026
-        "%b %d, %Y",       # Dec 01, 2026
-        "%d %B %Y",        # 01 December 2026
-        "%d %b %Y",        # 01 Dec 2026
-        "%Y/%m/%d",
-        "%d-%m-%Y",
+        '%Y-%m-%d',
+        '%m/%d/%Y',
+        '%m-%d-%Y',
+        '%d/%m/%Y',
+        '%B %d, %Y',       # December 01, 2026
+        '%b %d, %Y',       # Dec 01, 2026
+        '%d %B %Y',        # 01 December 2026
+        '%d %b %Y',        # 01 Dec 2026
+        '%Y/%m/%d',
+        '%d-%m-%Y',
       ]
 
       formats.each do |fmt|
-        begin
-          return Date.strptime(s, fmt)
-        rescue ArgumentError
-          next
-        end
+        return Date.strptime(s, fmt)
+      rescue ArgumentError
+        next
       end
 
       # Last resort: try Date.parse (handles many formats)
       begin
-        return Date.parse(s)
+        Date.parse(s)
       rescue ArgumentError, TypeError
-        return nil
+        nil
       end
     end
 
@@ -290,32 +278,37 @@ module WeeklyLocalEvents
 
       # Already in HH:MM format (24h)
       if s =~ /\A(\d{1,2}):(\d{2})\z/
-        hours, minutes = $1.to_i, $2.to_i
-        return format("%02d:%02d", hours, minutes)
+        hours = ::Regexp.last_match(1).to_i
+        minutes = ::Regexp.last_match(2).to_i
+        return format('%02d:%02d', hours, minutes)
       end
 
       # HH:MM AM/PM
       if s =~ /\A(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)\z/
-        hours, minutes, period = $1.to_i, $2.to_i, $3.upcase
-        hours = 0 if hours == 12 && period == "AM"
-        hours = 12 if hours == 12 && period == "PM"
-        hours += 12 if period == "PM" && hours != 12
-        return format("%02d:%02d", hours, minutes)
+        hours = ::Regexp.last_match(1).to_i
+        minutes = ::Regexp.last_match(2).to_i
+        period = ::Regexp.last_match(3).upcase
+        hours = 0 if hours == 12 && period == 'AM'
+        hours = 12 if hours == 12 && period == 'PM'
+        hours += 12 if period == 'PM' && hours != 12
+        return format('%02d:%02d', hours, minutes)
       end
 
       # H:MM AM/PM (single digit hour)
       if s =~ /\A(\d{1,2})\s*(AM|PM|am|pm)\z/
-        hours, period = $1.to_i, $2.upcase
-        hours = 0 if hours == 12 && period == "AM"
-        hours = 12 if hours == 12 && period == "PM"
-        hours += 12 if period == "PM" && hours != 12
-        return format("%02d:00", hours)
+        hours = ::Regexp.last_match(1).to_i
+        period = ::Regexp.last_match(2).upcase
+        hours = 0 if hours == 12 && period == 'AM'
+        hours = 12 if hours == 12 && period == 'PM'
+        hours += 12 if period == 'PM' && hours != 12
+        return format('%02d:00', hours)
       end
 
       # HHMM (no separator)
       if s =~ /\A(\d{4})\z/
-        hours, minutes = s[0..1].to_i, s[2..3].to_i
-        return format("%02d:%02d", hours, minutes)
+        hours = s[0..1].to_i
+        minutes = s[2..3].to_i
+        return format('%02d:%02d', hours, minutes)
       end
 
       # Return as-is if we can't parse it
@@ -332,29 +325,17 @@ module WeeklyLocalEvents
     def validate_event(event)
       errors = []
 
-      if event.title.to_s.strip.empty?
-        errors << "title is empty"
-      end
+      errors << 'title is empty' if event.title.to_s.strip.empty?
 
-      if event.date.nil?
-        errors << "date is missing"
-      end
+      errors << 'date is missing' if event.date.nil?
 
-      if event.venue.nil? || event.venue.name.to_s.strip.empty?
-        errors << "venue is missing or empty"
-      end
+      errors << 'venue is missing or empty' if event.venue.nil? || event.venue.name.to_s.strip.empty?
 
-      if event.url.to_s.strip.empty?
-        errors << "url is empty"
-      end
+      errors << 'url is empty' if event.url.to_s.strip.empty?
 
-      if event.source.to_s.strip.empty?
-        errors << "source is empty"
-      end
+      errors << 'source is empty' if event.source.to_s.strip.empty?
 
-      if errors.any?
-        raise ParseError, "#{name}: Invalid event — #{errors.join(", ")}"
-      end
+      raise ParseError, "#{name}: Invalid event — #{errors.join(", ")}" if errors.any?
 
       event
     end
@@ -366,10 +347,56 @@ module WeeklyLocalEvents
     # @param path [String]
     # @return [String]
     def build_url(path)
-      return path if path.start_with?("http://", "https://")
-      base = base_url.chomp("/")
-      stripped = path.sub(/\A\/+/, "")
+      return path if path.start_with?('http://', 'https://')
+
+      base = base_url.chomp('/')
+      stripped = path.sub(%r{\A/+}, '')
       "#{base}/#{stripped}"
+    end
+
+    # One request through the resilient fetch pipeline: map the final response
+    # status to a parsed document or an error.
+    #
+    # @param uri [URI]
+    # @param hops_left [Integer] remaining redirect budget
+    # @return [Nokogiri::HTML::Document]
+    def perform_fetch(uri, hops_left = MAX_REDIRECTS)
+      response = http_get_resolved(uri.to_s, {}, hops_left)
+
+      case response
+      when Net::HTTPSuccess
+        parse_html(response.body)
+      when Net::HTTPNotFound
+        raise NotFoundError, "Not found: #{uri}"
+      when Net::HTTPTooManyRequests
+        raise RateLimitError, "Rate limited: #{uri}"
+      when Net::HTTPRedirection
+        raise ScraperError, "Redirect without Location header: #{uri}"
+      else
+        raise ScraperError, "HTTP #{response.code}: #{uri}"
+      end
+    end
+
+    # GET with redirects resolved, returning the final response untouched so
+    # callers can apply their own status handling.
+    #
+    # @param url [String] absolute URL
+    # @param extra_headers [Hash] additional request headers
+    # @param hops_left [Integer] remaining redirect budget
+    # @return [Net::HTTPResponse] the last response in the chain
+    # @raise [ScraperError] when the chain exceeds hops_left
+    def http_get_resolved(url, extra_headers = {}, hops_left = MAX_REDIRECTS)
+      uri = URI(url)
+      response = perform_request(uri, extra_headers)
+      return response unless response.is_a?(Net::HTTPRedirection)
+
+      location = response['location']
+      raise ScraperError, "Redirect without Location header: #{url}" if location.to_s.strip.empty?
+      raise ScraperError, "Too many redirects for #{url}" if hops_left <= 0
+
+      target = uri + location
+      log_info "Following #{response.code} #{url} -> #{target}"
+      http_get_resolved(target.to_s, extra_headers, hops_left - 1)
     end
 
     # Perform a GET for the resilient fetch pipeline.
@@ -386,12 +413,12 @@ module WeeklyLocalEvents
     # @param uri [URI]
     # @return [Net::HTTPResponse]
     def perform_request(uri, extra_headers = {})
-      require "net/http"
+      require 'net/http'
 
       request = Net::HTTP::Get.new(uri)
-      request["User-Agent"] = user_agent
-      request["Accept"] = "text/html,application/xhtml+xml"
-      request["Accept-Language"] = "en-US,en;q=0.9"
+      request['User-Agent'] = user_agent
+      request['Accept'] = 'text/html,application/xhtml+xml'
+      request['Accept-Language'] = 'en-US,en;q=0.9'
 
       # Set custom headers
       headers.each do |key, value|
@@ -400,8 +427,8 @@ module WeeklyLocalEvents
 
       # Set cookies
       unless cookies.empty?
-        cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join("; ")
-        request["Cookie"] = cookie_str
+        cookie_str = cookies.map { |k, v| "#{k}=#{v}" }.join('; ')
+        request['Cookie'] = cookie_str
       end
 
       extra_headers.each { |key, value| request[key] = value.to_s }
@@ -409,9 +436,9 @@ module WeeklyLocalEvents
       Net::HTTP.start(
         uri.hostname,
         uri.port,
-        use_ssl: uri.scheme == "https",
+        use_ssl: uri.scheme == 'https',
         read_timeout: config.request_timeout,
-        open_timeout: config.request_timeout,
+        open_timeout: config.request_timeout
       ) do |http|
         http.request(request)
       end
@@ -423,11 +450,11 @@ module WeeklyLocalEvents
     # @return [Nokogiri::HTML::Document]
     # @raise [ParseError] if Nokogiri is unavailable
     def parse_html(body)
-      require "nokogiri"
-      Nokogiri::HTML5.parse(body, encoding: "UTF-8")
+      require 'nokogiri'
+      Nokogiri::HTML5.parse(body, encoding: 'UTF-8')
     rescue LoadError
-      require "nokogiri"
-      Nokogiri::HTML5.parse(body, encoding: "UTF-8")
+      require 'nokogiri'
+      Nokogiri::HTML5.parse(body, encoding: 'UTF-8')
     end
 
     def log_info(msg)

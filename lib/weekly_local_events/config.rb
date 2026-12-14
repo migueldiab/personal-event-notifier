@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "yaml"
-require "logger"
+require 'yaml'
+require 'logger'
 
 module WeeklyLocalEvents
   class Error < StandardError; end
@@ -17,7 +17,7 @@ module WeeklyLocalEvents
   class Config
     DEFAULTS = {
       sites: %w[austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park cedar_park],
-      log_level: "INFO",
+      log_level: 'INFO',
       date_range_days: 7,
       request_timeout: 30,
       request_delay: 2,
@@ -26,27 +26,34 @@ module WeeklyLocalEvents
       # The live Cedar Park calendar/API host is Cloudflare-blocked; only a
       # dated Wayback snapshot is fetchable. Opt in explicitly so stale
       # archived events are never presented as live in the Sunday digest.
-      enable_cedar_park_calendar: false,
+      enable_cedar_park_calendar: false
     }.freeze
 
     REQUIRED_KEYS = %w[notification_channel_id telegram_bot_token].freeze
 
+    # Build a config that only carries defaults plus ENV, without requiring the
+    # notification credentials the CLI insists on. Scrapers and specs need
+    # timeouts, retries and a date range; they must not depend on Telegram keys.
+    def self.defaults_only
+      new(require_credentials: false)
+    end
+
     attr_reader :sites, :enabled_scrapers, :log_level, :date_range_days, :request_timeout,
                 :request_delay, :max_retries, :max_events_per_batch, :cached_fixture_path
 
-    def initialize
+    def initialize(require_credentials: true)
       @raw = load_from_yaml
       apply_env_overrides
-      validate!
+      validate! if require_credentials
       build_attributes
     end
 
     def notification_channel_id
-      raw["notification_channel_id"] || ENV["NOTIFICATION_CHANNEL_ID"]
+      raw['notification_channel_id'] || ENV.fetch('NOTIFICATION_CHANNEL_ID', nil)
     end
 
     def telegram_bot_token
-      raw["telegram_bot_token"] || ENV["TELEGRAM_BOT_TOKEN"]
+      raw['telegram_bot_token'] || ENV.fetch('TELEGRAM_BOT_TOKEN', nil)
     end
 
     def notifications_enabled?
@@ -83,7 +90,7 @@ module WeeklyLocalEvents
     end
 
     def default_config_path
-      File.expand_path("~/.hermes/weekly_local_events/config.yml")
+      File.expand_path('~/.hermes/weekly_local_events/config.yml')
     end
 
     def apply_env_overrides
@@ -101,24 +108,24 @@ module WeeklyLocalEvents
     end
 
     def build_attributes
-      @sites = (raw["sites"] || DEFAULTS[:sites]).dup
+      @sites = (raw['sites'] || DEFAULTS[:sites]).dup
       @sites = @sites.map(&:to_s) unless @sites.is_a?(Array)
-      @enabled_scrapers = (raw["enabled_scrapers"] || raw["sites"] || DEFAULTS[:sites]).dup
+      @enabled_scrapers = (raw['enabled_scrapers'] || raw['sites'] || DEFAULTS[:sites]).dup
       @enabled_scrapers = @enabled_scrapers.map(&:to_s) unless @enabled_scrapers.is_a?(Array)
-      @log_level = (raw["log_level"] || DEFAULTS[:log_level]).to_s.upcase
-      @date_range_days = (raw["date_range_days"] || DEFAULTS[:date_range_days]).to_i
-      @request_timeout = (raw["request_timeout"] || DEFAULTS[:request_timeout]).to_i
-      @request_delay = (raw["request_delay"] || DEFAULTS[:request_delay]).to_i
-      @max_retries = (raw["max_retries"] || DEFAULTS[:max_retries]).to_i
-      @max_events_per_batch = (raw["max_events_per_batch"] || DEFAULTS[:max_events_per_batch]).to_i
-      @cached_fixture_path = raw["cached_fixture_path"]
+      @log_level = (raw['log_level'] || DEFAULTS[:log_level]).to_s.upcase
+      @date_range_days = (raw['date_range_days'] || DEFAULTS[:date_range_days]).to_i
+      @request_timeout = (raw['request_timeout'] || DEFAULTS[:request_timeout]).to_i
+      @request_delay = (raw['request_delay'] || DEFAULTS[:request_delay]).to_i
+      @max_retries = (raw['max_retries'] || DEFAULTS[:max_retries]).to_i
+      @max_events_per_batch = (raw['max_events_per_batch'] || DEFAULTS[:max_events_per_batch]).to_i
+      @cached_fixture_path = raw['cached_fixture_path']
       @enable_cedar_park_calendar = truthy?(
-        raw.fetch("enable_cedar_park_calendar", DEFAULTS[:enable_cedar_park_calendar])
+        raw.fetch('enable_cedar_park_calendar', DEFAULTS[:enable_cedar_park_calendar])
       )
     end
 
     def truthy?(value)
-      value == true || value.to_s.strip.casecmp?("true")
+      value == true || value.to_s.strip.casecmp?('true')
     end
   end
 

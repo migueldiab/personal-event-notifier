@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
-require "cgi"
-require "json"
-require "nokogiri"
-require "time"
-require "tzinfo"
-require "weekly_local_events/anti_bot_fetcher"
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/rate_limiter"
-require "weekly_local_events/venue"
+require 'cgi'
+require 'json'
+require 'nokogiri'
+require 'time'
+require 'tzinfo'
+require 'weekly_local_events/anti_bot_fetcher'
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/rate_limiter'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -22,18 +22,18 @@ module WeeklyLocalEvents
     # Both requests use a browser-like User-Agent and the events Referer; the
     # RSpec suite stubs both URLs, so no live network access is required.
     class VisitCedarParkScraper < BaseScraper
-      SOURCE_NAME = "visit_cedar_park".freeze
-      BASE_URL = "https://visitcedarparktexas.com".freeze
-      TOKEN_PATH = "/plugins/core/get_simple_token/".freeze
-      EVENTS_PATH = "/includes/rest_v2/plugins_events_events_by_date/find/".freeze
-      REFERER = "https://visitcedarparktexas.com/events/".freeze
-      DEFAULT_VENUE = "Cedar Park, TX".freeze
-      BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " \
-                           "(KHTML, like Gecko) Chrome/124.0 Safari/537.36".freeze
+      SOURCE_NAME = 'visit_cedar_park'
+      BASE_URL = 'https://visitcedarparktexas.com'
+      TOKEN_PATH = '/plugins/core/get_simple_token/'
+      EVENTS_PATH = '/includes/rest_v2/plugins_events_events_by_date/find/'
+      REFERER = 'https://visitcedarparktexas.com/events/'
+      DEFAULT_VENUE = 'Cedar Park, TX'
+      BROWSER_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' \
+                           '(KHTML, like Gecko) Chrome/124.0 Safari/537.36'
       DEFAULT_LIMIT = 30
       DEFAULT_MAX_PAGES = 5
-      JS_SHELL_MARKER = "layoutjsContainer"
-      TIMEZONE = TZInfo::Timezone.get("America/Chicago")
+      JS_SHELL_MARKER = 'layoutjsContainer'
+      TIMEZONE = TZInfo::Timezone.get('America/Chicago')
 
       attr_reader :page_size, :max_pages, :token_fetcher, :events_fetcher
 
@@ -46,8 +46,8 @@ module WeeklyLocalEvents
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] ||= BROWSER_USER_AGENT
         cfg[:headers] = (cfg[:headers] || {}).merge(
-          "Referer" => REFERER,
-          "Accept" => "application/json, text/plain, */*",
+          'Referer' => REFERER,
+          'Accept' => 'application/json, text/plain, */*'
         )
         @page_size = (cfg.delete(:page_size) || DEFAULT_LIMIT).to_i
         @max_pages = (cfg.delete(:max_pages) || DEFAULT_MAX_PAGES).to_i
@@ -83,7 +83,7 @@ module WeeklyLocalEvents
         data = payload.is_a?(String) ? parse_json(payload) : payload
         return [] unless data.is_a?(Hash)
 
-        docs = data.dig("docs", "docs")
+        docs = data.dig('docs', 'docs')
         return [] unless docs.is_a?(Array)
 
         docs.filter_map { |doc| parse_event(doc) }
@@ -110,7 +110,7 @@ module WeeklyLocalEvents
           break if events_fetcher.last_source == :fixture
 
           skip += page_size
-          break if skip >= payload.dig("docs", "count").to_i
+          break if skip >= payload.dig('docs', 'count').to_i
         end
         collected
       end
@@ -185,16 +185,16 @@ module WeeklyLocalEvents
       # @return [String]
       def events_url(token, skip)
         filter = {
-          "filter" => { "active" => true },
-          "options" => {
-            "limit" => page_size,
-            "skip" => skip,
-            "count" => true,
-            "sort" => { "date" => 1, "rank" => 1, "title_sort" => 1 },
-          },
+          'filter' => { 'active' => true },
+          'options' => {
+            'limit' => page_size,
+            'skip' => skip,
+            'count' => true,
+            'sort' => { 'date' => 1, 'rank' => 1, 'title_sort' => 1 }
+          }
         }
         uri = URI("#{BASE_URL}#{EVENTS_PATH}")
-        uri.query = URI.encode_www_form("json" => JSON.generate(filter), "token" => token)
+        uri.query = URI.encode_www_form('json' => JSON.generate(filter), 'token' => token)
         uri.to_s
       end
 
@@ -222,10 +222,10 @@ module WeeklyLocalEvents
       end
 
       def event_title(doc)
-        title = doc["title"].to_s.strip
+        title = doc['title'].to_s.strip
         return title unless title.empty?
 
-        doc["cms_title"].to_s.strip.sub(/\s*\(\d+\)\z/, "")
+        doc['cms_title'].to_s.strip.sub(/\s*\(\d+\)\z/, '')
       end
 
       def event_hash(doc, title:, date:, url:)
@@ -236,13 +236,13 @@ module WeeklyLocalEvents
           time: time,
           begin_time: time,
           venue: event_venue(doc),
-          price: doc["admission"].to_s.strip,
+          price: doc['admission'].to_s.strip,
           url: url,
           source: SOURCE_NAME,
           description: event_description(doc),
           image_url: event_image(doc),
           category: event_category(doc),
-          buy_url: event_buy_url(doc, url),
+          buy_url: event_buy_url(doc, url)
         }
       end
 
@@ -251,9 +251,9 @@ module WeeklyLocalEvents
       #
       # @return [Date, nil]
       def event_date(doc)
-        candidates = [doc["date"]]
-        candidates << doc.dig("dates", "eventDate") if doc["dates"].is_a?(Hash)
-        candidates << doc["nextDate"]
+        candidates = [doc['date']]
+        candidates << doc.dig('dates', 'eventDate') if doc['dates'].is_a?(Hash)
+        candidates << doc['nextDate']
         candidates.compact.filter_map { |value| normalize_event_date(value) }.first
       end
 
@@ -271,34 +271,34 @@ module WeeklyLocalEvents
       end
 
       def event_url(doc)
-        candidate = doc["absoluteUrl"].to_s.strip
-        candidate = doc["url"].to_s.strip if candidate.empty?
+        candidate = doc['absoluteUrl'].to_s.strip
+        candidate = doc['url'].to_s.strip if candidate.empty?
         return nil if candidate.empty?
         return candidate if candidate.match?(%r{\Ahttps?://})
-        return "#{BASE_URL}#{candidate}" if candidate.start_with?("/")
+        return "#{BASE_URL}#{candidate}" if candidate.start_with?('/')
 
         nil
       end
 
       def event_venue(doc)
-        name = doc["location"].to_s.strip
-        name = doc["hostname"].to_s.strip if name.empty?
+        name = doc['location'].to_s.strip
+        name = doc['hostname'].to_s.strip if name.empty?
         name = DEFAULT_VENUE if name.empty?
 
         Venue.new(
           name: name,
-          address: doc["address1"],
-          city: doc["city"],
-          state: valid_state(doc["state"]),
-          zip: doc["zip"],
-          lat: coordinate(doc["latitude"]),
-          lng: coordinate(doc["longitude"]),
+          address: doc['address1'],
+          city: doc['city'],
+          state: valid_state(doc['state']),
+          zip: doc['zip'],
+          lat: coordinate(doc['latitude']),
+          lng: coordinate(doc['longitude'])
         )
       end
 
       def valid_state(value)
         state = value.to_s.strip.upcase
-        Venue::US_STATE_CODES.include?(state) ? state : "TX"
+        Venue::US_STATE_CODES.include?(state) ? state : 'TX'
       end
 
       def coordinate(value)
@@ -308,40 +308,38 @@ module WeeklyLocalEvents
       end
 
       def event_time(doc)
-        start_time = doc["startTime"].to_s.strip
+        start_time = doc['startTime'].to_s.strip
         return normalize_time(start_time[0, 5]) unless start_time.empty?
 
-        match = doc["times"].to_s.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i)
+        match = doc['times'].to_s.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i)
         match ? normalize_time(match[1]) : nil
       end
 
       def event_description(doc)
-        raw = doc["description"].to_s.strip
-        raw = doc["teaser"].to_s.strip if raw.empty?
+        raw = doc['description'].to_s.strip
+        raw = doc['teaser'].to_s.strip if raw.empty?
         return nil if raw.empty?
 
         text = CGI.unescapeHTML(Nokogiri::HTML5.fragment(raw).text)
-        text.gsub(/\s+/, " ").strip
+        text.gsub(/\s+/, ' ').strip
       end
 
       def event_category(doc)
-        categories = doc["categories"].is_a?(Array) ? doc["categories"] : []
-        primary_id = doc["primarycatid"] || doc["primaryCatId"]
-        chosen = if primary_id
-                   categories.find { |category| category["catId"].to_s == primary_id.to_s }
-                 end
-        (chosen || categories.first)&.[]("catName")
+        categories = doc['categories'].is_a?(Array) ? doc['categories'] : []
+        primary_id = doc['primarycatid'] || doc['primaryCatId']
+        chosen = (categories.find { |category| category['catId'].to_s == primary_id.to_s } if primary_id)
+        (chosen || categories.first)&.[]('catName')
       end
 
       def event_image(doc)
-        media = doc["media_raw"].is_a?(Array) ? doc["media_raw"] : doc["_media"]
+        media = doc['media_raw'].is_a?(Array) ? doc['media_raw'] : doc['_media']
         return nil unless media.is_a?(Array)
 
-        media.first&.[]("mediaurl")
+        media.first&.[]('mediaurl')
       end
 
       def event_buy_url(doc, canonical_url)
-        link = doc["linkUrl"].to_s.strip
+        link = doc['linkUrl'].to_s.strip
         return nil if link.empty? || link == canonical_url
 
         link

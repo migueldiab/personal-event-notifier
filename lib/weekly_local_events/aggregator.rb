@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "active_support/core_ext/enumerable"
-require "active_support/core_ext/string/inflections"
+require 'active_support/core_ext/enumerable'
+require 'active_support/core_ext/string/inflections'
 
 module WeeklyLocalEvents
   # Aggregates raw events from all scrapers: deduplicates, normalizes,
@@ -30,8 +30,7 @@ module WeeklyLocalEvents
       events = deduplicate(events)
       events = filter_by_date_range(events, start_date, end_date)
       events = sort_by_date(events)
-      events = enrich(events)
-      events
+      enrich(events)
     end
 
     # Remove duplicate events based on a composite key (venue + date + title).
@@ -45,11 +44,11 @@ module WeeklyLocalEvents
       seen = {}
       events.select do |event|
         key = dedup_key(event)
-        unless seen.key?(key)
+        if seen.key?(key)
+          false
+        else
           seen[key] = event
           true
-        else
-          false
         end
       end
     end
@@ -62,8 +61,8 @@ module WeeklyLocalEvents
     # @param event [Event]
     # @return [String] composite key
     def dedup_key(event)
-      venue_name = event.venue&.name&.downcase&.gsub(/\s+/, " ") || "unknown"
-      date_str = event.date&.to_s || "unknown"
+      venue_name = event.venue&.name&.downcase&.gsub(/\s+/, ' ') || 'unknown'
+      date_str = event.date&.to_s || 'unknown'
       title = normalize_title(event.title)
       "#{venue_name}|#{date_str}|#{title}"
     end
@@ -141,16 +140,16 @@ module WeeklyLocalEvents
     # @param events [Array<Event>]
     # @return [String] formatted text
     def format_for_notification(events)
-      return "No events found for the selected date range." if events.empty?
+      return 'No events found for the selected date range.' if events.empty?
 
-      grouped = events.group_by { |e| e.date&.strftime("%A, %B %d") || "Undated" }
+      grouped = events.group_by { |e| e.date&.strftime('%A, %B %d') || 'Undated' }
       lines = grouped.sort_by { |date, _| date }.map do |date_label, day_events|
         header = "**#{date_label}**\n"
         body = day_events.map { |e| format_event(e) }.join("\n\n")
         "#{header}\n#{body}"
       end
 
-      lines.join("\n\n" + "-" * 40 + "\n\n")
+      lines.join("\n\n" + ('-' * 40) + "\n\n")
     end
 
     # Generate summary statistics from a list of events.
@@ -180,12 +179,12 @@ module WeeklyLocalEvents
           free: events.count(&:free?),
           paid: events.size - events.count(&:free?),
           average_cents: avg_price.round,
-          average_dollars: (avg_price / 100.0).round(2),
+          average_dollars: (avg_price / 100.0).round(2)
         },
         sources: sources,
         average_price: avg_price,
         date_range: date_range,
-        venues: venues,
+        venues: venues
       }
     end
 
@@ -214,8 +213,8 @@ module WeeklyLocalEvents
     def normalize_title(title)
       title
         .downcase
-        .gsub(/[^\w\s]/, "")
-        .gsub(/\s+/, " ")
+        .gsub(/[^\w\s]/, '')
+        .gsub(/\s+/, ' ')
         .strip
     end
 
@@ -232,10 +231,10 @@ module WeeklyLocalEvents
       s = price_str.to_s.strip
 
       # Free / no cost
-      return 0 if s.downcase == "free" || s.downcase == "no cost" || s.downcase == "none"
+      return 0 if ['free', 'no cost', 'none'].include?(s.downcase)
 
       # Range: take the minimum
-      if s.include?("-") || s.include?(" to ") || s.include?("–") || s.include?("—")
+      if s.include?('-') || s.include?(' to ') || s.include?('–') || s.include?('—')
         parts = s.split(/[-–—]|\s+to\s+/i)
         return parse_single_price(parts.first)
       end
@@ -248,7 +247,7 @@ module WeeklyLocalEvents
     # @param s [String]
     # @return [Integer, nil] cents or nil
     def parse_single_price(s)
-      cleaned = s.gsub(/[^0-9.]/, "")
+      cleaned = s.gsub(/[^0-9.]/, '')
       return nil if cleaned.empty?
 
       dollars = cleaned.to_f
@@ -266,39 +265,39 @@ module WeeklyLocalEvents
 
       cat = category.to_s.strip.downcase
       @category_normalization[cat] ||= case cat
-      when /concert|live music|show|performance|gig|band|musician|music/
-        "Music"
-      when /comedy|stand-up|improv|joke|humor/
-        "Comedy"
-      when /festival|fair|carnival|cultural/
-        "Festival"
-      when /sport|game|match|tournament|athletic/
-        "Sports"
-      when /art|exhibition|gallery|museum|painting|sculpture/
-        "Art"
-      when /food|culinary|dining|restaurant|tasting|cook/
-        "Food & Drink"
-      when /market|bazaar|craft|vendor/
-        "Market"
-      when /conference|workshop|seminar|lecture|class|training/
-        "Education"
-      when /theater|play|drama|musical|broadway/
-        "Theater"
-      when /family|kids|children|youth|teen/
-        "Family"
-      when /nightlife|club|bar|party|dance|dj|rave/
-        "Nightlife"
-      when /outdoor|park|trail|hiking|nature|camping/
-        "Outdoor"
-      when /religious|church|temple|mosque|spiritual/
-        "Religious"
-      when /politics|protest|rally|election|debate/
-        "Politics"
-      when /tech|startup|hackathon|developer|coding/
-        "Technology"
-      else
-        cat.humanize
-      end
+                                       when /concert|live music|show|performance|gig|band|musician|music/
+                                         'Music'
+                                       when /comedy|stand-up|improv|joke|humor/
+                                         'Comedy'
+                                       when /festival|fair|carnival|cultural/
+                                         'Festival'
+                                       when /sport|game|match|tournament|athletic/
+                                         'Sports'
+                                       when /art|exhibition|gallery|museum|painting|sculpture/
+                                         'Art'
+                                       when /food|culinary|dining|restaurant|tasting|cook/
+                                         'Food & Drink'
+                                       when /market|bazaar|craft|vendor/
+                                         'Market'
+                                       when /conference|workshop|seminar|lecture|class|training/
+                                         'Education'
+                                       when /theater|play|drama|musical|broadway/
+                                         'Theater'
+                                       when /family|kids|children|youth|teen/
+                                         'Family'
+                                       when /nightlife|club|bar|party|dance|dj|rave/
+                                         'Nightlife'
+                                       when /outdoor|park|trail|hiking|nature|camping/
+                                         'Outdoor'
+                                       when /religious|church|temple|mosque|spiritual/
+                                         'Religious'
+                                       when /politics|protest|rally|election|debate/
+                                         'Politics'
+                                       when /tech|startup|hackathon|developer|coding/
+                                         'Technology'
+                                       else
+                                         cat.humanize
+                                       end
     end
 
     # Format a single event for notification display.

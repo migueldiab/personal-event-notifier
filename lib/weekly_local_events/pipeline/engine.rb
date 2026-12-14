@@ -12,8 +12,7 @@ module WeeklyLocalEvents
       def execute
         events = fetch_events
         normalized = normalize(events)
-        deduplicated = deduplicate(normalized)
-        deduplicated
+        deduplicate(normalized)
       end
 
       private

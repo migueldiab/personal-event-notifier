@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -22,13 +22,13 @@ module WeeklyLocalEvents
     #   events = scraper.events
     #
     class AustinChronicleRSSScraper < BaseScraper
-      BASE_URL = "https://www.austinchronicle.com".freeze
-      RSS_URL = "https://www.austinchronicle.com/rss/chronic.xml".freeze
+      BASE_URL = 'https://www.austinchronicle.com'
+      RSS_URL = 'https://www.austinchronicle.com/rss/chronic.xml'
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
         cfg = config.is_a?(Hash) ? config : {}
-        cfg[:name] = "austin_chronicle_rss"
+        cfg[:name] = 'austin_chronicle_rss'
         cfg[:base_url] = BASE_URL
         cfg[:user_agent] = "WeeklyLocalEvents/#{VERSION} (https://github.com/madrax/weekly-local-events)"
         super(cfg)
@@ -53,6 +53,7 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def parse_response(xml)
         return [] if xml.nil?
+
         doc = xml.is_a?(String) ? parse_xml(xml) : xml
         events_from_doc(doc)
       end
@@ -73,10 +74,10 @@ module WeeklyLocalEvents
       # @param body [String] raw XML
       # @return [Nokogiri::XML::Document]
       def parse_xml(body)
-        require "nokogiri"
+        require 'nokogiri'
         Nokogiri::XML(body)
       rescue LoadError
-        require "nokogiri"
+        require 'nokogiri'
         Nokogiri::XML(body)
       end
 
@@ -89,18 +90,20 @@ module WeeklyLocalEvents
         uri = URI(url)
         raise ArgumentError, "Invalid URL: #{url}" unless uri.scheme && uri.host
 
-        max_retries = @config[:max_retries] || 3
+        # Read the inherited readers rather than indexing @config: Config is not
+        # a Hash, so config[:max_retries] raised NoMethodError in production.
+        budget = max_retries.positive? ? max_retries : 1
         attempts = 0
         last_error = nil
 
-        while attempts < max_retries
+        while attempts < budget
           attempts += 1
           begin
             http = Net::HTTP.new(uri.host, uri.port)
-            http.use_ssl = (uri.scheme == "https")
+            http.use_ssl = (uri.scheme == 'https')
             request = Net::HTTP::Get.new(uri.request_uri)
-            request["User-Agent"] = @config[:user_agent] || default_user_agent
-            request["Accept"] = "application/rss+xml, application/xml, text/xml"
+            request['User-Agent'] = user_agent
+            request['Accept'] = 'application/rss+xml, application/xml, text/xml'
 
             response = http.request(request)
             case response
@@ -117,21 +120,21 @@ module WeeklyLocalEvents
             raise
           rescue StandardError => e
             last_error = e
-            log_error "Attempt #{attempts}/#{max_retries} for #{url}: #{e.class} - #{e.message}"
-            sleep(2**attempts) if attempts < max_retries
+            log_error "Attempt #{attempts}/#{budget} for #{url}: #{e.class} - #{e.message}"
+            sleep(2**attempts) if attempts < budget
           end
         end
 
-        raise ScraperError, "Failed after #{max_retries} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
+        raise ScraperError, "Failed after #{budget} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
       end
 
       # Namespace map for XPath queries on RSS documents.
       #
       # @return [Hash]
       NAMESPACES = {
-        "dc" => "http://purl.org/dc/elements/1.1/",
-        "content" => "http://purl.org/rss/1.0/modules/content/",
-        "atom" => "http://www.w3.org/2005/Atom",
+        'dc' => 'http://purl.org/dc/elements/1.1/',
+        'content' => 'http://purl.org/rss/1.0/modules/content/',
+        'atom' => 'http://www.w3.org/2005/Atom'
       }.freeze
 
       # Execute an XPath query with RSS namespace support.
@@ -148,7 +151,7 @@ module WeeklyLocalEvents
       # @param doc [Nokogiri::XML::Document]
       # @return [Array<Event>]
       def events_from_doc(doc)
-        items = doc.xpath("//item")
+        items = doc.xpath('//item')
         items.map { |item| parse_rss_item(item) }.compact
       end
 
@@ -164,11 +167,11 @@ module WeeklyLocalEvents
         description = extract_description(item)
         link = extract_link(item)
         categories = extract_categories(item)
-        creator = extract_creator(item)
+        extract_creator(item)
 
         # RSS feed does not contain venue or price information
         # Create a placeholder venue so the Event validates (venue is required)
-        venue = Venue.from_hash({ name: "The Austin Chronicle (RSS)" })
+        venue = Venue.from_hash({ name: 'The Austin Chronicle (RSS)' })
         price = nil
 
         event_hash = {
@@ -179,10 +182,10 @@ module WeeklyLocalEvents
           price: price,
           price_cents: nil,
           url: link,
-          source: "austin_chronicle_rss",
+          source: 'austin_chronicle_rss',
           description: description,
           category: categories.first,
-          tags: categories,
+          tags: categories
         }
 
         Event.from_hash(event_hash)
@@ -195,9 +198,10 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [String]
       def extract_title(item)
-        title_el = item.at_xpath("title")
+        title_el = item.at_xpath('title')
         return title_el.text.strip if title_el
-        ""
+
+        ''
       end
 
       # Extract the event date from an RSS item's pubDate.
@@ -205,15 +209,15 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [Date, nil]
       def extract_date(item)
-        pubdate_el = item.at_xpath("pubDate")
+        pubdate_el = item.at_xpath('pubDate')
         return nil unless pubdate_el
 
         date_text = pubdate_el.text.strip
         # RSS pubDate format: "Wed, 25 Nov 2026 19:48:52 +0000"
         begin
-          return Date.parse(date_text)
+          Date.parse(date_text)
         rescue ArgumentError, TypeError
-          return nil
+          nil
         end
       end
 
@@ -222,12 +226,12 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_description(item)
-        desc_el = item.at_xpath("description")
+        desc_el = item.at_xpath('description')
         return nil unless desc_el
 
         text = desc_el.text.strip
         # Strip HTML tags for clean text
-        text.gsub(/<[^>]+>/, " ").gsub(/\s+/, " ").strip
+        text.gsub(/<[^>]+>/, ' ').gsub(/\s+/, ' ').strip
       end
 
       # Extract the item link.
@@ -235,13 +239,14 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_link(item)
-        link_el = item.at_xpath("link")
+        link_el = item.at_xpath('link')
         return nil unless link_el
 
         link = link_el.text.strip
         return nil if link.empty?
-        return link if link.start_with?("http://", "https://")
-        "#{BASE_URL}#{link}" if link.start_with?("/")
+        return link if link.start_with?('http://', 'https://')
+
+        "#{BASE_URL}#{link}" if link.start_with?('/')
       end
 
       # Extract category tags from the item.
@@ -250,7 +255,7 @@ module WeeklyLocalEvents
       # @return [Array<String>]
       def extract_categories(item)
         categories = []
-        xpath(item, "category").each do |cat_el|
+        xpath(item, 'category').each do |cat_el|
           text = cat_el.text.strip
           categories << text unless text.empty?
         end
@@ -262,8 +267,9 @@ module WeeklyLocalEvents
       # @param item [Nokogiri::XML::Element]
       # @return [String, nil]
       def extract_creator(item)
-        creator_el = xpath(item, "dc:creator").first
+        creator_el = xpath(item, 'dc:creator').first
         return nil unless creator_el
+
         creator_el.text.strip
       end
     end

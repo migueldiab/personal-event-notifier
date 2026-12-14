@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require "date"
-require "nokogiri"
-require "time"
-require "tzinfo"
-require "uri"
-require "weekly_local_events/archived_snapshot_fetcher"
-require "weekly_local_events/base_scraper"
-require "weekly_local_events/event"
-require "weekly_local_events/venue"
+require 'date'
+require 'nokogiri'
+require 'time'
+require 'tzinfo'
+require 'uri'
+require 'weekly_local_events/archived_snapshot_fetcher'
+require 'weekly_local_events/base_scraper'
+require 'weekly_local_events/event'
+require 'weekly_local_events/venue'
 
 module WeeklyLocalEvents
   module Scrapers
@@ -21,11 +21,11 @@ module WeeklyLocalEvents
     #
     # Recon: docs/cedar_park_recon.md
     class CedarParkCalendarScraper < BaseScraper
-      SOURCE_NAME = "cedar_park_calendar".freeze
-      BASE_URL = "https://www.cedarparktexas.gov".freeze
+      SOURCE_NAME = 'cedar_park_calendar'
+      BASE_URL = 'https://www.cedarparktexas.gov'
       CALENDAR_URL = "#{BASE_URL}/calendar.aspx".freeze
-      TIMEZONE = TZInfo::Timezone.get("America/Chicago")
-      EVENT_SELECTOR = 'div[itemscope][itemtype="http://schema.org/Event"]'.freeze
+      TIMEZONE = TZInfo::Timezone.get('America/Chicago')
+      EVENT_SELECTOR = 'div[itemscope][itemtype="http://schema.org/Event"]'
 
       # @param config [Config, Hash, nil] scraper configuration
       # @param fetcher [#fetch] injectable ArchivedSnapshotFetcher-compatible client
@@ -58,7 +58,7 @@ module WeeklyLocalEvents
         return [] if html.nil? || html.to_s.strip.empty?
         return [] unless ArchivedSnapshotFetcher.valid_body?(html.to_s, original_url: CALENDAR_URL)
 
-        doc = html.is_a?(Nokogiri::HTML::Document) ? html : Nokogiri::HTML5.parse(html.to_s, encoding: "UTF-8")
+        doc = html.is_a?(Nokogiri::HTML::Document) ? html : Nokogiri::HTML5.parse(html.to_s, encoding: 'UTF-8')
         seen = {}
         doc.css(EVENT_SELECTOR).filter_map do |node|
           event = parse_event(node)
@@ -97,7 +97,7 @@ module WeeklyLocalEvents
       def iso_start(event)
         return nil unless event&.date && event.begin_time
 
-        "#{event.date.strftime('%Y-%m-%d')}T#{event.begin_time}:00"
+        "#{event.date.strftime("%Y-%m-%d")}T#{event.begin_time}:00"
       end
 
       # Resolve a naive wall-clock start to an instant in America/Chicago.
@@ -107,7 +107,7 @@ module WeeklyLocalEvents
       def starts_at(event)
         return nil unless event&.date
 
-        hour, minute = (event.begin_time || event.time || "00:00").to_s.split(":").map(&:to_i)
+        hour, minute = (event.begin_time || event.time || '00:00').to_s.split(':').map(&:to_i)
         TIMEZONE.local_time(event.date.year, event.date.month, event.date.day, hour, minute, 0)
       end
 
@@ -116,8 +116,8 @@ module WeeklyLocalEvents
       # @param node [Nokogiri::XML::Element] microdata event container
       # @return [Event, nil]
       def parse_event(node)
-        item = node.ancestors.find { |ancestor| ancestor["class"].to_s.split.include?("monthItem") }
-        href = item&.at_css('a.button[href*="EID="]')&.[]("href")
+        item = node.ancestors.find { |ancestor| ancestor['class'].to_s.split.include?('monthItem') }
+        href = item&.at_css('a.button[href*="EID="]')&.[]('href')
         title = node_text(node, 'span[itemprop="name"]')
         raw_start = node_text(node, 'span[itemprop="startDate"]')
         return nil if href.nil? || href.empty? || title.empty? || raw_start.empty?
@@ -129,7 +129,7 @@ module WeeklyLocalEvents
         eid = href[/[?&]EID=(\d+)/i, 1]
         tags = []
         tags << "eid:#{eid}" if eid
-        tags << "cancelled" if title.start_with?("CANCELLED:")
+        tags << 'cancelled' if title.start_with?('CANCELLED:')
 
         Event.from_hash(
           title: title,
@@ -152,24 +152,24 @@ module WeeklyLocalEvents
 
       # @return [Array(Date, String)]
       def parse_start(raw_start)
-        stamp = Time.strptime(raw_start, "%Y-%m-%dT%H:%M:%S")
-        [Date.new(stamp.year, stamp.month, stamp.day), format("%02d:%02d", stamp.hour, stamp.min)]
+        stamp = Time.strptime(raw_start, '%Y-%m-%dT%H:%M:%S')
+        [Date.new(stamp.year, stamp.month, stamp.day), format('%02d:%02d', stamp.hour, stamp.min)]
       rescue ArgumentError
         [nil, nil]
       end
 
       # @return [String, nil] end time from the human-readable date line
       def end_time(item)
-        date_line = item&.at_css(".subHeader .date")&.text.to_s
-        range = date_line.split(",").last.to_s
-        parts = range.split(/\s*(?:-|–|—)\s*/).map { |part| normalize_time(part.gsub(/[\s\u2009\u202f]+/, " ").strip) }
+        date_line = item&.at_css('.subHeader .date')&.text.to_s
+        range = date_line.split(',').last.to_s
+        parts = range.split(/\s*(?:-|–|—)\s*/).map { |part| normalize_time(part.gsub(/[\s\u2009\u202f]+/, ' ').strip) }
         parts.last unless parts.length < 2
       end
 
       # @return [String]
       def parse_category(item)
-        label = item&.at_css("a > span.visuallyHidden")&.text.to_s
-        label.sub(/\ACategory:\s*/, "").strip
+        label = item&.at_css('a > span.visuallyHidden')&.text.to_s
+        label.sub(/\ACategory:\s*/, '').strip
       end
 
       # @return [Venue]
@@ -186,7 +186,7 @@ module WeeklyLocalEvents
 
       # @return [String]
       def node_text(parent, selector)
-        parent ? parent.at_css(selector)&.text.to_s.strip : ""
+        parent ? parent.at_css(selector)&.text.to_s.strip : ''
       end
 
       # @return [String, nil]

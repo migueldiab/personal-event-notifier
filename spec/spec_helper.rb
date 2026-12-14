@@ -1,32 +1,32 @@
 # frozen_string_literal: true
 
-require "simplecov"
+require 'simplecov'
 SimpleCov.start do
-  skip "/spec/"
-  skip "/.bundle/"
-  group "Libraries", "lib"
+  skip '/spec/'
+  skip '/.bundle/'
+  group 'Libraries', 'lib'
 end
 
-require "weekly_local_events"
-require "weekly_local_events/pipeline/engine"
-require "weekly_local_events/pipeline/normalizer"
-require "weekly_local_events/pipeline/crawler_engine"
-require "weekly_local_events/notifications/dispatcher"
-require "weekly_local_events/utils/date_helper"
-require "weekly_local_events/scrapers/austin_chronicle_rss_scraper"
+require 'weekly_local_events'
+require 'weekly_local_events/pipeline/engine'
+require 'weekly_local_events/pipeline/normalizer'
+require 'weekly_local_events/pipeline/crawler_engine'
+require 'weekly_local_events/notifications/dispatcher'
+require 'weekly_local_events/utils/date_helper'
+require 'weekly_local_events/scrapers/austin_chronicle_rss_scraper'
 
-require "rspec/core"
-require "rspec/expectations"
-require "rspec/mocks"
-require "factory_bot_rails"
-require "webmock/rspec"
-require "vcr"
-require "fileutils"
-require "faker"
+require 'rspec/core'
+require 'rspec/expectations'
+require 'rspec/mocks'
+require 'factory_bot_rails'
+require 'webmock/rspec'
+require 'vcr'
+require 'fileutils'
+require 'faker'
 
 WebMock.disable_net_connect!(allow_localhost: true)
 
-VCR_CASSETTE_DIR = "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes"
+VCR_CASSETTE_DIR = File.expand_path('fixtures/vcr_cassettes', __dir__)
 FileUtils.mkdir_p(VCR_CASSETTE_DIR)
 
 VCR.configure do |config|
@@ -34,12 +34,12 @@ VCR.configure do |config|
   config.hook_into :webmock
   config.default_cassette_options = {
     record: :none,
-    match_requests_on: %i[method uri],
+    match_requests_on: %i[method uri]
   }
   config.allow_http_connections_when_no_cassette = false
 end
 
-Faker::Config.locale = "en_US"
+Faker::Config.locale = 'en_US'
 
 RSpec.configure do |config|
   config.include FactoryBot::Syntax::Methods
@@ -48,8 +48,8 @@ RSpec.configure do |config|
     FactoryBot.find_definitions
   end
 
-  config.before(:each) do
-    Faker::Config.locale = "en_US"
+  config.before do
+    Faker::Config.locale = 'en_US'
   end
 
   config.expect_with :rspec do |expectations|

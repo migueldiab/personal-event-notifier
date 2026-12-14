@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require "spec_helper"
+require 'spec_helper'
 
 RSpec.describe WeeklyLocalEvents::RateLimiter do
-  describe "#wait" do
-    it "does not sleep before the first request" do
+  describe '#wait' do
+    it 'does not sleep before the first request' do
       slept = []
       limiter = described_class.new(clock: -> { 0.0 }, sleeper: ->(seconds) { slept << seconds })
 
@@ -12,7 +12,7 @@ RSpec.describe WeeklyLocalEvents::RateLimiter do
       expect(slept).to be_empty
     end
 
-    it "spaces requests at roughly five per minute with jitter" do
+    it 'spaces requests at roughly five per minute with jitter' do
       now = [0.0]
       slept = []
       limiter = described_class.new(
@@ -30,7 +30,7 @@ RSpec.describe WeeklyLocalEvents::RateLimiter do
       expect(slept.first).to be_between(9.6, 14.4)
     end
 
-    it "does not sleep again when the interval has already elapsed" do
+    it 'does not sleep again when the interval has already elapsed' do
       now = [0.0]
       slept = []
       limiter = described_class.new(
@@ -48,7 +48,7 @@ RSpec.describe WeeklyLocalEvents::RateLimiter do
       expect(slept).to eq([])
     end
 
-    it "can be disabled for tests and offline use" do
+    it 'can be disabled for tests and offline use' do
       slept = []
       limiter = described_class.new(requests_per_minute: 0, sleeper: ->(seconds) { slept << seconds })
 

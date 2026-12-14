@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "active_model"
-require "date"
-require "json"
-require "weekly_local_events/version"
+require 'active_model'
+require 'date'
+require 'json'
+require 'weekly_local_events/version'
 
 module WeeklyLocalEvents
   # Raised when Event.from_hash is called with missing required fields.
@@ -31,6 +31,7 @@ module WeeklyLocalEvents
     # @return [Integer, nil]
     def price_cents
       return @price_cents_explicit if @price_cents_explicit
+
       parse_price_to_cents(price)
     end
 
@@ -65,7 +66,7 @@ module WeeklyLocalEvents
     # @param updated_at [Time]
     def initialize(title:, date:, venue:, url:, source:,
                    description: nil, time: nil, begin_time: nil, end_time: nil,
-                   artists: nil, price: nil, price_cents: nil, currency: "USD",
+                   artists: nil, price: nil, price_cents: nil, currency: 'USD',
                    image_url: nil, category: nil, is_free: nil, sold_out: nil,
                    buy_url: nil, tags: nil, created_at: nil, updated_at: nil)
       @title = title.to_s
@@ -86,7 +87,7 @@ module WeeklyLocalEvents
       @is_free = is_free
       @sold_out = sold_out
       @buy_url = buy_url
-      @tags = tags.is_a?(Array) ? tags : (tags.to_s.split(",").map(&:strip) if tags && !tags.to_s.strip.empty?)
+      @tags = tags.is_a?(Array) ? tags : (tags.to_s.split(',').map(&:strip) if tags && !tags.to_s.strip.empty?)
       @created_at = created_at || Time.now
       @updated_at = updated_at || Time.now
       @price_cents_explicit = price_cents
@@ -115,13 +116,13 @@ module WeeklyLocalEvents
         artists: hash[:artists],
         price: hash[:price],
         price_cents: hash[:price_cents],
-        currency: hash[:currency] || "USD",
+        currency: hash[:currency] || 'USD',
         image_url: hash[:image_url],
         category: hash[:category],
         is_free: hash[:is_free],
         sold_out: hash[:sold_out],
         buy_url: hash[:buy_url],
-        tags: hash[:tags],
+        tags: hash[:tags]
       )
     end
 
@@ -150,7 +151,7 @@ module WeeklyLocalEvents
         buy_url: buy_url,
         tags: tags,
         created_at: created_at,
-        updated_at: updated_at,
+        updated_at: updated_at
       }
     end
 
@@ -158,7 +159,7 @@ module WeeklyLocalEvents
     #
     # @return [Boolean]
     def free?
-      price.to_s.strip.downcase == "free" || price_cents == 0
+      price.to_s.strip.downcase == 'free' || price_cents == 0
     end
 
     # Return a human-readable price range string.
@@ -168,11 +169,11 @@ module WeeklyLocalEvents
     # @return [String]
     def price_range
       raw = price.to_s.strip
-      return "" if raw.empty? && price_cents.nil?
+      return '' if raw.empty? && price_cents.nil?
 
-      if raw.downcase == "free"
-        "Free"
-      elsif raw.include?("-") || raw.include?(" to ") || raw.include?("–")
+      if raw.downcase == 'free'
+        'Free'
+      elsif raw.include?('-') || raw.include?(' to ') || raw.include?('–')
         # Range: extract min and max from raw string
         parts = raw.split(/[-–]|\s+to\s+/i)
         min_cents = parse_price_to_cents(parts.first)
@@ -212,6 +213,7 @@ module WeeklyLocalEvents
     # @return [Boolean]
     def in_date_range?(start_date, end_date)
       return false unless date
+
       date >= start_date && date <= end_date
     end
 
@@ -221,6 +223,7 @@ module WeeklyLocalEvents
     # @return [Boolean]
     def ==(other)
       return false unless other.is_a?(Event)
+
       title == other.title && date == other.date && venue == other.venue && url == other.url
     end
 
@@ -234,6 +237,7 @@ module WeeklyLocalEvents
 
     def parse_date(value)
       return nil unless value
+
       case value
       when Date
         value
@@ -252,13 +256,14 @@ module WeeklyLocalEvents
       s = price_str.to_s.strip
 
       # Handle "Free" case
-      return 0 if s.downcase == "free"
+      return 0 if s.downcase == 'free'
 
       # Handle price ranges like "$10-50" or "$10 to $50"
-      if s.include?("-") || s.include?(" to ") || s.include?("–")
+      if s.include?('-') || s.include?(' to ') || s.include?('–')
         parts = s.split(/[-–]|\s+to\s+/i)
         min_cents = extract_cents(parts.first)
         return min_cents if min_cents
+
         return nil
       end
 
@@ -266,8 +271,9 @@ module WeeklyLocalEvents
     end
 
     def extract_cents(price_str)
-      s = price_str.to_s.strip.gsub(/[^0-9.]/, "")
+      s = price_str.to_s.strip.gsub(/[^0-9.]/, '')
       return nil if s.empty?
+
       dollars = s.to_f
       (dollars * 100).round
     end
@@ -283,7 +289,8 @@ module WeeklyLocalEvents
 
     def price_cents_positive_if_set
       return unless price_cents && price_cents < 0
-      errors.add(:price_cents, "must be non-negative")
+
+      errors.add(:price_cents, 'must be non-negative')
     end
   end
 end
