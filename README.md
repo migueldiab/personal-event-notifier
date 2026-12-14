@@ -26,7 +26,7 @@ Crawler Engine → Data Normalizer → Deduplication Layer → Notification Disp
 ### Steps
 
 ```bash
-cd ~/src/ai/WeeklyLocalEvents
+cd /path/to/personal-event-notifier
 bundle install
 ```
 
@@ -74,7 +74,7 @@ enabled_scrapers:
   # Authoritative live Cedar Park route; HTML/API paths are Cloudflare-blocked.
   - cedar_park
 # Optional offline fallback for Akamai-blocked sources:
-cached_fixture_path: /home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml
+cached_fixture_path: ./spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml
 ```
 
 | Source name | Site | Notes |
@@ -209,7 +209,7 @@ To replay a previously captured page instead, set an absolute path in the
 config the loader actually reads — `~/.hermes/weekly_local_events/config.yml`:
 
 ```yaml
-cached_fixture_path: /home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/cached_calendar_with_events.html
+cached_fixture_path: ./spec/fixtures/cached_calendar_with_events.html
 ```
 
 When every live route (primary, regional variants and the headless browser)

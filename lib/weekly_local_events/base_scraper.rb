@@ -75,13 +75,9 @@ module WeeklyLocalEvents
                 :max_retries, :user_agent, :headers, :cookies, :config
 
     def initialize(config = {})
-      if config.is_a?(Config)
-        @config = config
-      elsif config.is_a?(Hash)
-        @config = Config.new
-      else
-        @config = Config.new
-      end
+      # A Hash (or anything that is not already a Config) must not drag in the
+      # CLI's credential validation: scraping needs timeouts and retries only.
+      @config = config.is_a?(Config) ? config : Config.defaults_only
       cfg = config.is_a?(Hash) ? config : {}
       @name = (cfg[:name] || cfg["name"] || self.class.name.to_s.split("::").last).to_s
       @base_url = cfg[:base_url] || cfg["base_url"] || ""

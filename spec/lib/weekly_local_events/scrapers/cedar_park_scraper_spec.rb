@@ -5,7 +5,7 @@ require "yaml"
 require "weekly_local_events/scrapers/cedar_park_scraper"
 
 RSpec.describe WeeklyLocalEvents::Scrapers::CedarParkScraper do
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:scraper) { described_class.new(config) }
   let(:cassette_name) { "cedar_park_calendar_rss" }
   let(:cassette_path) { File.join(VCR_CASSETTE_DIR, "#{cassette_name}.yml") }

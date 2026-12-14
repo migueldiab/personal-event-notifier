@@ -118,7 +118,7 @@ RSpec.describe WeeklyLocalEvents::BaseScraper do
     end
 
     it "accepts a Config instance and stores it" do
-      config_instance = WeeklyLocalEvents::Config.new
+      config_instance = WeeklyLocalEvents::Config.defaults_only
 
       expect(described_class.new(config_instance).config).to equal(config_instance)
     end

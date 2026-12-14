@@ -7,7 +7,7 @@ require "weekly_local_events/scrapers/community_impact_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
     { name: "community_impact", base_url: "https://communityimpact.com",

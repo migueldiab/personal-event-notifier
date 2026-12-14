@@ -7,7 +7,7 @@ require "weekly_local_events/scrapers/austin_chronicle_rss_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:config_with_range) do
     { name: "austin_chronicle_rss", base_url: "https://www.austinchronicle.com",
       user_agent: "TestBot/1.0" }
