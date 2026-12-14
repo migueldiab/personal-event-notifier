@@ -15,30 +15,37 @@ require 'rspec/core'
 require 'rspec/expectations'
 require 'rspec/mocks'
 require 'factory_bot'
-require 'webmock/rspec'
-require 'vcr'
-require 'fileutils'
 require 'faker'
 
-WebMock.disable_net_connect!(allow_localhost: true)
+SPEC_ROOT = File.expand_path(__dir__)
+REPO_ROOT = File.expand_path('..', SPEC_ROOT)
 
-VCR_CASSETTE_DIR = File.expand_path('fixtures/vcr_cassettes', __dir__)
-FileUtils.mkdir_p(VCR_CASSETTE_DIR)
+# Path helpers shared by every split (unit/integration/contract/e2e). Specs
+# resolve fixtures and cassettes through these instead of __dir__-relative
+# paths, so moving a spec between splits never breaks its references.
+module SpecPathHelpers
+  def spec_fixture_path(*parts)
+    File.join(SPEC_ROOT, 'fixtures', *parts.map(&:to_s))
+  end
 
-VCR.configure do |config|
-  config.cassette_library_dir = VCR_CASSETTE_DIR
-  config.hook_into :webmock
-  config.default_cassette_options = {
-    record: :none,
-    match_requests_on: %i[method uri]
-  }
-  config.allow_http_connections_when_no_cassette = false
+  def vcr_cassette_path(*parts)
+    File.join(SPEC_ROOT, 'fixtures', 'vcr_cassettes', *parts.map(&:to_s))
+  end
 end
+
+require_relative 'support/webmock'
+require_relative 'support/vcr'
 
 Faker::Config.locale = 'en_US'
 
 RSpec.configure do |config|
   config.include FactoryBot::Syntax::Methods
+  config.include SpecPathHelpers
+
+  config.define_derived_metadata(file_path: %r{/spec/unit/}) { |metadata| metadata[:type] = :unit }
+  config.define_derived_metadata(file_path: %r{/spec/integration/}) { |metadata| metadata[:type] = :integration }
+  config.define_derived_metadata(file_path: %r{/spec/contract/}) { |metadata| metadata[:type] = :contract }
+  config.define_derived_metadata(file_path: %r{/spec/e2e/}) { |metadata| metadata[:type] = :e2e }
 
   config.before(:suite) do
     FactoryBot.find_definitions

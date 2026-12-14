@@ -7,7 +7,7 @@
 
 ## Implementation Details
 - File: `lib/weekly_local_events/scrapers/austin_chronicle_scraper.rb`
-- Tests: `spec/lib/weekly_local_events/scrapers/austin_chronicle_scraper_spec.rb`
+- Tests: `spec/integration/weekly_local_events/scrapers/austin_chronicle_scraper_spec.rb`
 - Registered in: `lib/weekly_local_events/scraper_registry.rb` (line 30)
 
 ## Acceptance Criteria Met

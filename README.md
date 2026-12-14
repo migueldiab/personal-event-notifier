@@ -358,7 +358,8 @@ bin/weekly_local_events --dry-run --json --days 14
 ### Rake Tasks
 
 ```bash
-rake test      # Run all specs with documentation format
+rake test      # Run unit + integration + contract specs (progress format)
+rake test:all  # Run every spec, including subprocess e2e specs
 rake lint      # Run RuboCop
 rake format    # Auto-fix RuboCop offenses (safe correctors only: rubocop -a)
 rake           # Default: runs tests
