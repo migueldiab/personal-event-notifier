@@ -7,7 +7,7 @@ require "weekly_local_events/scrapers/austin_chronicle_combined_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(1) }
   let(:config_with_range) do
     { name: "austin_chronicle_combined", base_url: "https://www.austinchronicle.com",

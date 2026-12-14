@@ -7,7 +7,7 @@ require "weekly_local_events/scrapers/paramount_austin_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::ParamountAustinScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
     { name: "paramount_austin", base_url: "https://tickets.austintheatre.org",

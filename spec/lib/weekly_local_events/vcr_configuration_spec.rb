@@ -9,9 +9,12 @@ RSpec.describe "VCR configuration" do
   end
 
   it "stores cassettes under the project fixture directory" do
-    expect(VCR.configuration.cassette_library_dir).to eq(
-      "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes"
-    )
+    expect(VCR.configuration.cassette_library_dir).to eq(VCR_CASSETTE_DIR)
+    expect(VCR_CASSETTE_DIR).to eq(File.expand_path("../../fixtures/vcr_cassettes", __dir__))
+  end
+
+  it "finds the committed cassettes in that directory" do
+    expect(Dir.glob(File.join(VCR_CASSETTE_DIR, "*.yml"))).not_to be_empty
   end
 
   it "matches recorded requests by method and URI" do

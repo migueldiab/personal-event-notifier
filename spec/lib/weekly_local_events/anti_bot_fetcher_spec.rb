@@ -255,7 +255,7 @@ RSpec.describe WeeklyLocalEvents::AntiBotFetcher do
     end
 
     let(:cassette_path) do
-      "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml"
+      File.join(VCR_CASSETTE_DIR, "visit_cedar_park_events.yml")
     end
 
     before { allow(request).to receive(:call).and_return(response(403, "Forbidden")) }

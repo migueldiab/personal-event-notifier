@@ -18,9 +18,9 @@ require "weekly_local_events/application"
 # cassette replay is covered by cedar_park_scraper_spec.rb and
 # cedar_park_rss_scraper_spec.rb; this spec verifies the integrated pipeline.
 RSpec.describe "Weekly digest end-to-end with Cedar Park" do
-  let(:cli_path) { "/home/madrax/src/ai/WeeklyLocalEvents/bin/weekly_local_events" }
+  let(:cli_path) { File.expand_path("../../../bin/weekly_local_events", __dir__) }
   let(:visit_fixture) do
-    "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/visit_cedar_park_events.json"
+    File.expand_path("../../fixtures/visit_cedar_park_events.json", __dir__)
   end
   let(:config_file) { Tempfile.new(["digest-config", ".yml"]) }
   let(:overlap_title) { "Kiddie Gym - Open Play" }

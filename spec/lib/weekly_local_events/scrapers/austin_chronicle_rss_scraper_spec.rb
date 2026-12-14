@@ -7,7 +7,7 @@ require "weekly_local_events/scrapers/austin_chronicle_rss_scraper"
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
   subject(:scraper) { described_class.new(config) }
 
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:config_with_range) do
     { name: "austin_chronicle_rss", base_url: "https://www.austinchronicle.com",
       user_agent: "TestBot/1.0" }
@@ -245,6 +245,20 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
+    end
+
+    it "reads retries and the user agent from a Config, not only a Hash" do
+      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+        .to_return(status: 200, body: sample_rss, headers: { "Content-Type" => "application/rss+xml" })
+
+      # `scraper` is built from a Config instance; Config is not a Hash, so
+      # indexing it in #fetch_raw raised NoMethodError and the source returned
+      # no events in production while the hash-configured examples passed.
+      body = scraper.send(:fetch_raw, "https://www.austinchronicle.com/rss/chronic.xml")
+
+      expect(body).to include("<item>")
+      expect(a_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+        .with(headers: { "User-Agent" => scraper.user_agent })).to have_been_made.once
     end
 
     it "handles network failures gracefully" do

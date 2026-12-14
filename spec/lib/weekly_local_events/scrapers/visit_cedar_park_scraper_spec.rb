@@ -9,7 +9,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::VisitCedarParkScraper do
 
   let(:config) { { rate_limit_delay: 0, max_retries: 1 } }
   let(:fixture_path) do
-    "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/visit_cedar_park_events.json"
+    File.expand_path("../../../fixtures/visit_cedar_park_events.json", __dir__)
   end
   let(:fixture_payload) { JSON.parse(File.read(fixture_path)) }
   let(:token_url) { "#{described_class::BASE_URL}#{described_class::TOKEN_PATH}" }
@@ -330,10 +330,10 @@ RSpec.describe WeeklyLocalEvents::Scrapers::VisitCedarParkScraper do
       { rate_limit_delay: 0, max_retries: 3, logger: logger, sleeper: ->(_seconds) {} }
     end
     let(:cached_fixture) do
-      "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/visit_cedar_park_events.json"
+      File.expand_path("../../../fixtures/visit_cedar_park_events.json", __dir__)
     end
     let(:cached_cassette) do
-      "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml"
+      File.join(VCR_CASSETTE_DIR, "visit_cedar_park_events.yml")
     end
     let(:shell_body) do
       '<html><body><div id="layoutjsContainer"></div><!-- no layoutjs data --></body></html>'

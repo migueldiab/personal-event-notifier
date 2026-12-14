@@ -8,6 +8,16 @@ require "yaml"
 # require_relative "../../lib/weekly_local_events"
 
 RSpec.describe WeeklyLocalEvents::Config do
+  # These examples assert both the presence and the absence of credential keys,
+  # so a developer's own Telegram env vars must not leak into them.
+  around do |example|
+    names = %w[NOTIFICATION_CHANNEL_ID TELEGRAM_BOT_TOKEN]
+    originals = names.to_h { |name| [name, ENV.delete(name)] }
+    example.run
+  ensure
+    originals.each { |name, value| ENV[name] = value }
+  end
+
   # Retain the Tempfile object itself; dropping it lets GC unlink the path mid-example.
   let(:config_file) { Tempfile.new(["config", ".yml"]) }
   let(:config_path) { config_file.path }
@@ -128,12 +138,12 @@ RSpec.describe WeeklyLocalEvents::Config do
 
   describe "cached fixture path" do
     it "reads cached_fixture_path from YAML" do
+      fixture = File.join(__dir__, "..", "..", "fixtures", "cached_calendar.html")
       File.write(config_path, yaml_content.merge(
-        "cached_fixture_path" => "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/cached_calendar.html"
+        "cached_fixture_path" => fixture
       ).to_yaml)
 
-      expect(described_class.new.cached_fixture_path)
-        .to eq("/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/cached_calendar.html")
+      expect(described_class.new.cached_fixture_path).to eq(fixture)
     end
 
     it "defaults to nil when no cached fixture is configured" do

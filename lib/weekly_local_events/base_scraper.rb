@@ -71,17 +71,17 @@ module WeeklyLocalEvents
   #     end
   #   end
   class BaseScraper
+    # Redirects are followed (several listings sites 301 to a canonical URL),
+    # but a host that bounces back and forth must not stall the digest.
+    MAX_REDIRECTS = 3
+
     attr_reader :name, :base_url, :date_range, :rate_limit_delay,
                 :max_retries, :user_agent, :headers, :cookies, :config
 
     def initialize(config = {})
-      if config.is_a?(Config)
-        @config = config
-      elsif config.is_a?(Hash)
-        @config = Config.new
-      else
-        @config = Config.new
-      end
+      # A Hash (or anything that is not already a Config) must not drag in the
+      # CLI's credential validation: scraping needs timeouts and retries only.
+      @config = config.is_a?(Config) ? config : Config.defaults_only
       cfg = config.is_a?(Hash) ? config : {}
       @name = (cfg[:name] || cfg["name"] || self.class.name.to_s.split("::").last).to_s
       @base_url = cfg[:base_url] || cfg["base_url"] || ""
@@ -111,13 +111,15 @@ module WeeklyLocalEvents
     # Fetch a URL and return a Nokogiri::HTML document.
     #
     # Handles retries with exponential backoff, rate limiting,
-    # and various error conditions (network, HTTP, parse).
+    # and various error conditions (network, HTTP, parse). A 3xx response is
+    # followed to its Location for up to MAX_REDIRECTS hops instead of failing.
     #
     # @param url [String] the URL to fetch
     # @return [Nokogiri::HTML::Document]
     # @raise [NotFoundError] on 404
     # @raise [RateLimitError] on 429
     # @raise [ScraperError] on other HTTP errors
+    # @raise [ScraperError] when redirects exceed MAX_REDIRECTS
     # @raise [ScraperError] on network errors after retries
     def fetch(url)
       uri = URI(url)
@@ -125,42 +127,28 @@ module WeeklyLocalEvents
 
       last_error = nil
       attempts = 0
+      budget = max_retries.positive? ? max_retries : 1
 
-      while attempts < max_retries
+      while attempts < budget
         attempts += 1
-        break if attempts > 1
-
-        sleep(rate_limit_delay) if attempts > 1
 
         begin
-          response = perform_request(uri)
-
-          case response
-          when Net::HTTPSuccess
-            return parse_html(response.body)
-          when Net::HTTPNotFound
-            raise NotFoundError, "Not found: #{url}"
-          when Net::HTTPTooManyRequests
-            raise RateLimitError, "Rate limited: #{url} (attempt #{attempts})"
-          else
-            raise ScraperError, "HTTP #{response.code}: #{url}"
-          end
-        rescue RateLimitError => e
-          last_error = e
+          return perform_fetch(uri)
+        rescue RateLimitError, NotFoundError
+          # A rate limit or a missing page will not fix itself on a retry.
           raise
         rescue StandardError => e
           last_error = e
-          log_error "Attempt #{attempts}/#{max_retries} failed for #{url}: #{e.class} - #{e.message}"
+          log_error "Attempt #{attempts}/#{budget} failed for #{url}: #{e.class} - #{e.message}"
+          break if attempts >= budget
 
-          if attempts < max_retries
-            backoff = (2**(attempts - 1)) * rate_limit_delay
-            log_info "Retrying in #{backoff.round(1)}s..."
-            sleep(backoff)
-          end
+          backoff = (2**(attempts - 1)) * rate_limit_delay
+          log_info "Retrying in #{backoff.round(1)}s..."
+          sleep(backoff)
         end
       end
 
-      raise ScraperError, "Failed after #{max_retries} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
+      raise ScraperError, "Failed after #{budget} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
     end
 
     # Parse an HTML response into Event instances.
@@ -370,6 +358,51 @@ module WeeklyLocalEvents
       base = base_url.chomp("/")
       stripped = path.sub(/\A\/+/, "")
       "#{base}/#{stripped}"
+    end
+
+    # One request through the resilient fetch pipeline: map the final response
+    # status to a parsed document or an error.
+    #
+    # @param uri [URI]
+    # @param hops_left [Integer] remaining redirect budget
+    # @return [Nokogiri::HTML::Document]
+    def perform_fetch(uri, hops_left = MAX_REDIRECTS)
+      response = http_get_resolved(uri.to_s, {}, hops_left)
+
+      case response
+      when Net::HTTPSuccess
+        parse_html(response.body)
+      when Net::HTTPNotFound
+        raise NotFoundError, "Not found: #{uri}"
+      when Net::HTTPTooManyRequests
+        raise RateLimitError, "Rate limited: #{uri}"
+      when Net::HTTPRedirection
+        raise ScraperError, "Redirect without Location header: #{uri}"
+      else
+        raise ScraperError, "HTTP #{response.code}: #{uri}"
+      end
+    end
+
+    # GET with redirects resolved, returning the final response untouched so
+    # callers can apply their own status handling.
+    #
+    # @param url [String] absolute URL
+    # @param extra_headers [Hash] additional request headers
+    # @param hops_left [Integer] remaining redirect budget
+    # @return [Net::HTTPResponse] the last response in the chain
+    # @raise [ScraperError] when the chain exceeds hops_left
+    def http_get_resolved(url, extra_headers = {}, hops_left = MAX_REDIRECTS)
+      uri = URI(url)
+      response = perform_request(uri, extra_headers)
+      return response unless response.is_a?(Net::HTTPRedirection)
+
+      location = response["location"]
+      raise ScraperError, "Redirect without Location header: #{url}" if location.to_s.strip.empty?
+      raise ScraperError, "Too many redirects for #{url}" if hops_left <= 0
+
+      target = uri + location
+      log_info "Following #{response.code} #{url} -> #{target}"
+      http_get_resolved(target.to_s, extra_headers, hops_left - 1)
     end
 
     # Perform a GET for the resilient fetch pipeline.

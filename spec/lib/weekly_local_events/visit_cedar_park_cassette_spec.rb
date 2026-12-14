@@ -8,7 +8,7 @@ require "weekly_local_events/scrapers/visit_cedar_park_scraper"
 RSpec.describe "Visit Cedar Park recorded cassette" do
   let(:cassette_name) { "visit_cedar_park_events" }
   let(:cassette_path) do
-    "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml"
+    File.join(VCR_CASSETTE_DIR, "#{cassette_name}.yml")
   end
   let(:redacted_token) { "TOKEN_REDACTED" }
   let(:events_url) { "https://visitcedarparktexas.com/includes/rest_v2/plugins_events_events_by_date/find/" }

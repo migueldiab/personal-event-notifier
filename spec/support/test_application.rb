@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "bundler/setup"
-$LOAD_PATH.unshift("/home/madrax/src/ai/WeeklyLocalEvents/lib")
+$LOAD_PATH.unshift(File.expand_path("../../lib", __dir__))
 require "weekly_local_events"
 
 puts "=== Testing Application orchestrator ==="

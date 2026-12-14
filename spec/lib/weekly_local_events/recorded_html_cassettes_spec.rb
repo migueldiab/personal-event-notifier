@@ -6,7 +6,7 @@ require "weekly_local_events/scrapers/community_impact_scraper"
 require "weekly_local_events/scrapers/acl_live_scraper"
 
 RSpec.describe "recorded HTML cassettes" do
-  let(:config) { WeeklyLocalEvents::Config.new }
+  let(:config) { WeeklyLocalEvents::Config.defaults_only }
 
   it "parses community impact events from recorded HTML with no live request" do
     html = nil
