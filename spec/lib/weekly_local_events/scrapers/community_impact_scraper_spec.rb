@@ -759,7 +759,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
     it 'stops at the first regional variant that returns HTML' do
       stub_request(:get, satx_pattern).to_return(status: 200, body: fixture_html,
                                                  headers: { 'Content-Type' => 'text/html' })
-
       events = chain_scraper.events
 
       expect(events.size).to eq(3)
