@@ -311,7 +311,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe '#extract_is_free' do
+  describe '#free_event?' do
     it 'detects free events via banner' do
       events = scraper.parse_response(sample_html_free)
       expect(events[0].is_free).to be true
@@ -337,7 +337,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
     end
   end
 
-  describe '#extract_sold_out' do
+  describe '#sold_out_event?' do
     it 'detects sold out events' do
       html = <<~HTML
         <div class="ds-listing event-card" data-permalink="/events/2026/11/25/soldout">
@@ -382,7 +382,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       events = scraper.parse_response(sample_html)
       scraper.instance_variable_set(:@events, events)
       path = '/tmp/test_do512_export.jsonl'
-      File.delete(path) if File.exist?(path)
+      FileUtils.rm_f(path)
 
       count = scraper.export_jsonl(path)
       expect(count).to eq(1)
@@ -392,21 +392,21 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
       expect(content.lines.count).to eq(1)
       expect(JSON.parse(content.lines.first)['title']).to eq('Diles que no me maten')
 
-      File.delete(path)
+      FileUtils.rm_f(path)
     end
 
     it 'creates parent directories' do
       events = scraper.parse_response(sample_html)
       scraper.instance_variable_set(:@events, events)
       path = '/tmp/test_do512_nested/dir/export.jsonl'
-      File.delete(path) if File.exist?(path)
-      FileUtils.rm_rf(File.dirname(path)) if File.exist?(File.dirname(path))
+      FileUtils.rm_f(path)
+      FileUtils.rm_rf(File.dirname(path))
 
       count = scraper.export_jsonl(path)
       expect(count).to eq(1)
       expect(File.exist?(path)).to be true
 
-      File.delete(path)
+      FileUtils.rm_f(path)
       FileUtils.rm_rf(File.dirname(path))
     end
   end

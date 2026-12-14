@@ -21,6 +21,7 @@ module WeeklyLocalEvents
     class RequestError < Error; end
     class BudgetExceeded < Error; end
 
+    # Raised when the API asks the caller to slow down.
     class RateLimitError < Error
       attr_reader :retry_after, :reset_after
 

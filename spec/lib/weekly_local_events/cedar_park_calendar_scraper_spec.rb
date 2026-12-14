@@ -79,9 +79,9 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper do
 
     it 'parses the snapshot body returned by the injected fetcher' do
       fetcher = instance_double(WeeklyLocalEvents::ArchivedSnapshotFetcher, fetch: snapshot)
-      expect(fetcher).to receive(:fetch).with(described_class::CALENDAR_URL)
 
       expect(described_class.new(fetcher: fetcher).events.length).to eq(84)
+      expect(fetcher).to have_received(:fetch).with(described_class::CALENDAR_URL)
     end
 
     it 'returns no events when no snapshot can be validated' do

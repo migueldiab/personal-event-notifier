@@ -129,10 +129,12 @@ RSpec.describe WeeklyLocalEvents do
       summary = WeeklyLocalEvents::Summary.new(total: 3, sources: { 'do512' => 3 })
       app = instance_double(WeeklyLocalEvents::Application, run: summary)
 
-      expect(WeeklyLocalEvents::Application).to receive(:new)
+      allow(WeeklyLocalEvents::Application).to receive(:new)
         .with(described_class.config).once.and_return(app)
 
       expect(described_class.run).to be(summary)
+      expect(WeeklyLocalEvents::Application).to have_received(:new)
+        .with(described_class.config).once
     end
   end
 end

@@ -159,7 +159,7 @@ module WeeklyLocalEvents
     #
     # @return [Boolean]
     def free?
-      price.to_s.strip.downcase == 'free' || price_cents == 0
+      price.to_s.strip.downcase == 'free' || price_cents&.zero?
     end
 
     # Return a human-readable price range string.
@@ -214,7 +214,7 @@ module WeeklyLocalEvents
     def in_date_range?(start_date, end_date)
       return false unless date
 
-      date >= start_date && date <= end_date
+      date.between?(start_date, end_date)
     end
 
     # Equality based on title, date, venue, and URL.
@@ -288,7 +288,7 @@ module WeeklyLocalEvents
     end
 
     def price_cents_positive_if_set
-      return unless price_cents && price_cents < 0
+      return unless price_cents&.negative?
 
       errors.add(:price_cents, 'must be non-negative')
     end

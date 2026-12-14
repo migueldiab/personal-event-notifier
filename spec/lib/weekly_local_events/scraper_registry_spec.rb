@@ -96,7 +96,7 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
   end
 
   describe '#get' do
-    let!(:registration) { registry.register('alpha', alpha_class) }
+    before { registry.register('alpha', alpha_class) }
 
     it 'returns an instance of the scraper registered under the name' do
       expect(registry.get('alpha')).to be_an_instance_of(alpha_class)
@@ -113,8 +113,10 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
   end
 
   describe '#all' do
-    let!(:alpha_registration) { registry.register('alpha', alpha_class) }
-    let!(:beta_registration) { registry.register(:beta, beta_class) }
+    before do
+      registry.register('alpha', alpha_class)
+      registry.register(:beta, beta_class)
+    end
 
     it 'returns an instance for every registered scraper' do
       expect(registry.all.map(&:name)).to contain_exactly('alpha', 'beta')
@@ -123,8 +125,11 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
 
   describe '#active' do
     let(:config) { double('config', sites: %w[alpha], logger: logger) }
-    let!(:alpha_registration) { registry.register('alpha', alpha_class) }
-    let!(:beta_registration) { registry.register('beta', beta_class) }
+
+    before do
+      registry.register('alpha', alpha_class)
+      registry.register('beta', beta_class)
+    end
 
     it 'returns only scrapers enabled in config.sites' do
       expect(registry.active.map(&:name)).to eq(['alpha'])
@@ -170,7 +175,7 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
   end
 
   describe '#run' do
-    let!(:registration) { registry.register('alpha', alpha_class) }
+    before { registry.register('alpha', alpha_class) }
 
     it 'runs the named scraper and returns its events' do
       expect(registry.run('alpha')).to eq(alpha_events)
@@ -191,8 +196,10 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
   end
 
   describe '#run_all' do
-    let!(:alpha_registration) { registry.register('alpha', alpha_class) }
-    let!(:beta_registration) { registry.register('beta', beta_class) }
+    before do
+      registry.register('alpha', alpha_class)
+      registry.register('beta', beta_class)
+    end
 
     it 'runs every registered scraper and merges the results' do
       expect(registry.run_all).to eq(alpha_events + beta_events)
@@ -210,8 +217,11 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
 
   describe '#run_active' do
     let(:config) { double('config', sites: %w[alpha], logger: logger) }
-    let!(:alpha_registration) { registry.register('alpha', alpha_class) }
-    let!(:beta_registration) { registry.register('beta', beta_class) }
+
+    before do
+      registry.register('alpha', alpha_class)
+      registry.register('beta', beta_class)
+    end
 
     it 'runs only the active scrapers and merges their results' do
       expect(registry.run_active).to eq(alpha_events)

@@ -2,6 +2,7 @@
 
 module WeeklyLocalEvents
   module Utils
+    # Date helpers shared by the digest and notification formatting code.
     class DateHelper
       def self.next_week_start
         Time.now.in_time_zone('America/Chicago').beginning_of_week

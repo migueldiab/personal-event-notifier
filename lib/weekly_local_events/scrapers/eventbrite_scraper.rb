@@ -84,8 +84,6 @@ module WeeklyLocalEvents
         when String
           data = JSON.parse(File.read(input, encoding: 'UTF-8'))
           data.is_a?(Array) ? data : (data['entries'] || data['sources'] || [])
-        when nil
-          []
         else
           []
         end
@@ -189,7 +187,7 @@ module WeeklyLocalEvents
       end
 
       def format_cents(cents)
-        '$%.2f' % (cents / 100.0)
+        format('$%.2f', cents / 100.0)
       end
 
       def text_of(hash, key)

@@ -40,7 +40,7 @@ module WeeklyLocalEvents
 
     def default_display(amount, currency)
       prefix = currency == 'USD' ? '$' : "#{currency} "
-      "#{prefix}#{"%.2f" % amount}"
+      "#{prefix}#{format("%.2f", amount)}"
     end
   end
 end
@@ -197,7 +197,7 @@ FactoryBot.define do
       }
 
       supported = WeeklyLocalEvents::Event.instance_method(:initialize).parameters.map(&:last)
-      WeeklyLocalEvents::Event.new(**attributes.select { |key, _| supported.include?(key) })
+      WeeklyLocalEvents::Event.new(**attributes.slice(*supported))
     end
 
     factory :free_event do

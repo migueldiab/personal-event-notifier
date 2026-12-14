@@ -27,7 +27,7 @@ module WeeklyLocalEvents
     # @param date [Date]
     # @return [Boolean]
     def includes?(date)
-      date >= start_date && date <= @end_date
+      date.between?(start_date, @end_date)
     end
 
     # Duration in days.
@@ -280,7 +280,7 @@ module WeeklyLocalEvents
       if s =~ /\A(\d{1,2}):(\d{2})\z/
         hours = ::Regexp.last_match(1).to_i
         minutes = ::Regexp.last_match(2).to_i
-        return format('%02d:%02d', hours, minutes)
+        return format('%<hours>02d:%<minutes>02d', hours: hours, minutes: minutes)
       end
 
       # HH:MM AM/PM
@@ -291,7 +291,7 @@ module WeeklyLocalEvents
         hours = 0 if hours == 12 && period == 'AM'
         hours = 12 if hours == 12 && period == 'PM'
         hours += 12 if period == 'PM' && hours != 12
-        return format('%02d:%02d', hours, minutes)
+        return format('%<hours>02d:%<minutes>02d', hours: hours, minutes: minutes)
       end
 
       # H:MM AM/PM (single digit hour)
@@ -301,14 +301,14 @@ module WeeklyLocalEvents
         hours = 0 if hours == 12 && period == 'AM'
         hours = 12 if hours == 12 && period == 'PM'
         hours += 12 if period == 'PM' && hours != 12
-        return format('%02d:00', hours)
+        return format('%<hours>02d:00', hours: hours)
       end
 
       # HHMM (no separator)
       if s =~ /\A(\d{4})\z/
         hours = s[0..1].to_i
         minutes = s[2..3].to_i
-        return format('%02d:%02d', hours, minutes)
+        return format('%<hours>02d:%<minutes>02d', hours: hours, minutes: minutes)
       end
 
       # Return as-is if we can't parse it

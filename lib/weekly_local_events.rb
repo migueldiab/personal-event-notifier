@@ -35,6 +35,7 @@ require 'weekly_local_events/config'
 require 'weekly_local_events/summary'
 require 'weekly_local_events/notification_result'
 
+# Top-level namespace for the weekly local events library.
 module WeeklyLocalEvents
   class Error < StandardError; end
   class ScraperError < Error; end

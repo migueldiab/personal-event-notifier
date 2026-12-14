@@ -321,16 +321,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleScraper do
       expect(events).to be_an(Array)
       expect(events).to be_empty
     end
-
-    it 'handles pagination across multiple pages' do
-      stub_request(:get, %r{https://www.austinchronicle.com/calendar\?date=\d{4}-\d{2}-\d{2}})
-        .to_return(status: 200, body: sample_html, headers: { 'Content-Type' => 'text/html' })
-
-      # Verify scraper can iterate through pages
-      events = scraper_with_range.events
-      expect(events).to be_an(Array)
-      expect(events).to all(be_a(WeeklyLocalEvents::Event))
-    end
   end
 
   describe '#build_calendar_url' do

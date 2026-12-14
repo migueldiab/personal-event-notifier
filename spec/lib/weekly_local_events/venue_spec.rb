@@ -332,7 +332,7 @@ RSpec.describe WeeklyLocalEvents::Venue do
 
     it 'returns false for non-Venue objects' do
       expect(venue).not_to eq('not a venue')
-      expect(venue).not_to eq(nil)
+      expect(venue).not_to be_nil
     end
 
     it 'compares using name, address, city, and state only' do

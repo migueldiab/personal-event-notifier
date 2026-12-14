@@ -18,7 +18,7 @@ module WeeklyLocalEvents
     def initialize(config = nil)
       @config = config
       @category_normalization = {}
-      @enriched = {}
+      @enriched = {}.compare_by_identity
     end
 
     # Main pipeline: normalize → deduplicate → filter → sort → enrich.
@@ -61,7 +61,8 @@ module WeeklyLocalEvents
     # @param event [Event]
     # @return [String] composite key
     def dedup_key(event)
-      venue_name = event.venue&.name&.downcase&.gsub(/\s+/, ' ') || 'unknown'
+      venue_name = event.venue&.name
+      venue_name = venue_name ? venue_name.downcase.gsub(/\s+/, ' ') : 'unknown'
       date_str = event.date&.to_s || 'unknown'
       title = normalize_title(event.title)
       "#{venue_name}|#{date_str}|#{title}"
@@ -128,7 +129,7 @@ module WeeklyLocalEvents
         event.instance_variable_set(:@category, normalize_category(event.category))
 
         # Cache enrichment
-        @enriched[event.object_id] = true
+        @enriched[event] = true
       end
       events
     end
@@ -149,7 +150,7 @@ module WeeklyLocalEvents
         "#{header}\n#{body}"
       end
 
-      lines.join("\n\n" + ('-' * 40) + "\n\n")
+      lines.join("\n\n#{"-" * 40}\n\n")
     end
 
     # Generate summary statistics from a list of events.
@@ -244,10 +245,10 @@ module WeeklyLocalEvents
 
     # Parse a single price value (e.g., "$10.50", "10.50", "€10").
     #
-    # @param s [String]
+    # @param string [String]
     # @return [Integer, nil] cents or nil
-    def parse_single_price(s)
-      cleaned = s.gsub(/[^0-9.]/, '')
+    def parse_single_price(string)
+      cleaned = string.gsub(/[^0-9.]/, '')
       return nil if cleaned.empty?
 
       dollars = cleaned.to_f

@@ -237,7 +237,10 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
     it 'extracts description from events' do
       html = "<html><head><script type=\"application/ld+json\">#{sample_json_ld}</script></head><body></body></html>"
       events = scraper.parse_response(html)
-      expect(events[0].description).to eq("Austin painter Megan Jaster is November's Austin Artist of the Month at Unchained.Art Contemporary Gallery.")
+      expect(events[0].description).to eq(
+        "Austin painter Megan Jaster is November's Austin Artist of the Month at Unchained.Art " \
+        'Contemporary Gallery.'
+      )
     end
 
     it 'sets source to community_impact' do
@@ -247,7 +250,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
     end
 
     it 'handles multi-day events (uses start date)' do
-      html = "<html><head><script type=\"application/ld+json\">#{sample_json_ld_multi_day}</script></head><body></body></html>"
+      html = '<html><head><script type="application/ld+json">' \
+             "#{sample_json_ld_multi_day}</script></head><body></body></html>"
       events = scraper.parse_response(html)
       expect(events.size).to eq(1)
       expect(events[0].title).to eq('Holiday Lights Festival')
@@ -255,7 +259,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
     end
 
     it 'handles events without a venue' do
-      html = "<html><head><script type=\"application/ld+json\">#{sample_json_ld_no_venue}</script></head><body></body></html>"
+      html = '<html><head><script type="application/ld+json">' \
+             "#{sample_json_ld_no_venue}</script></head><body></body></html>"
       events = scraper.parse_response(html)
       expect(events.size).to eq(1)
       expect(events[0].title).to eq('Virtual Workshop')
@@ -334,7 +339,12 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
   describe '#events' do
     it 'returns an array of Event objects' do
       stub_request(:get, %r{https://communityimpact.com/austin/calendar/\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}(&page=\d+)?})
-        .to_return(status: 200, body: "<html><head><script type=\"application/ld+json\">#{sample_json_ld}</script></head><body></body></html>", headers: { 'Content-Type' => 'text/html' })
+        .to_return(
+          status: 200,
+          body: '<html><head><script type="application/ld+json">' \
+                "#{sample_json_ld}</script></head><body></body></html>",
+          headers: { 'Content-Type' => 'text/html' }
+        )
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
@@ -372,15 +382,6 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to be_empty
-    end
-
-    it 'handles pagination across multiple pages' do
-      stub_request(:get, %r{https://communityimpact.com/austin/calendar/\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}(&page=\d+)?})
-        .to_return(status: 200, body: "<html><head><script type=\"application/ld+json\">#{sample_json_ld}</script></head><body></body></html>", headers: { 'Content-Type' => 'text/html' })
-
-      events = scraper_with_range.events
-      expect(events).to be_an(Array)
-      expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
   end
 
@@ -676,11 +677,13 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
   describe 'rate limiting with stubbed HTTP' do
     it 'consults the limiter before the HTTP request' do
       limiter = instance_double(WeeklyLocalEvents::RateLimiter, wait: nil)
-      local_config = { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0, rate_limiter: limiter }
+      local_config = { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0,
+                       rate_limiter: limiter }
       limited = described_class.new(local_config)
       primary_pattern = %r{https://communityimpact\.com/austin/calendar/\?from=\d{4}-\d{2}-\d{2}}
       regional_pattern = %r{https://(satxevents|dfwevents)\.communityimpact\.com/calendar/\?from=\d{4}-\d{2}-\d{2}}
-      stub_request(:get, primary_pattern).to_return(status: 200, body: fixture_html, headers: { 'Content-Type' => 'text/html' })
+      stub_request(:get, primary_pattern).to_return(status: 200, body: fixture_html,
+                                                    headers: { 'Content-Type' => 'text/html' })
       stub_request(:get, regional_pattern).to_return(status: 503)
 
       events = limited.events
@@ -701,11 +704,13 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
           now[0] += seconds
         }
       )
-      local_config = { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0, rate_limiter: limiter }
+      local_config = { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0,
+                       rate_limiter: limiter }
       limited = described_class.new(local_config)
       primary_pattern = %r{https://communityimpact\.com/austin/calendar/\?from=\d{4}-\d{2}-\d{2}}
       regional_pattern = %r{https://(satxevents|dfwevents)\.communityimpact\.com/calendar/\?from=\d{4}-\d{2}-\d{2}}
-      stub_request(:get, primary_pattern).to_return(status: 200, body: fixture_html, headers: { 'Content-Type' => 'text/html' })
+      stub_request(:get, primary_pattern).to_return(status: 200, body: fixture_html,
+                                                    headers: { 'Content-Type' => 'text/html' })
       stub_request(:get, regional_pattern).to_return(status: 503)
       today = Date.today
       primary_url = "https://communityimpact.com/austin/calendar/?from=#{today}&to=#{today}"
@@ -721,7 +726,10 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
 
   describe 'fallback chain (primary → regional → headless)' do
     let(:headless) { instance_double(WeeklyLocalEvents::HeadlessBrowserFetcher, call: fixture_html) }
-    let(:chain_config) { { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0, headless_fetcher: headless } }
+    let(:chain_config) do
+      { date_range_days: 0, rate_limit_delay: 0, max_retries: 1, backoff_base: 0, jitter: 0,
+        headless_fetcher: headless }
+    end
     let(:chain_scraper) { described_class.new(chain_config) }
     let(:primary_pattern) { %r{https://communityimpact\.com/austin/calendar/\?from=\d{4}-\d{2}-\d{2}} }
     let(:satx_pattern) { %r{https://satxevents\.communityimpact\.com/calendar/\?from=\d{4}-\d{2}-\d{2}} }
@@ -749,7 +757,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::CommunityImpactScraper do
     end
 
     it 'stops at the first regional variant that returns HTML' do
-      stub_request(:get, satx_pattern).to_return(status: 200, body: fixture_html, headers: { 'Content-Type' => 'text/html' })
+      stub_request(:get, satx_pattern).to_return(status: 200, body: fixture_html,
+                                                 headers: { 'Content-Type' => 'text/html' })
 
       events = chain_scraper.events
 

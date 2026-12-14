@@ -87,7 +87,7 @@ module WeeklyLocalEvents
             page += 1
             # A short page is the last page; the recon found 24 cards per page.
             break if events.length < EVENTS_PER_PAGE
-            break unless has_next_page?(url, page)
+            break unless next_page?(url, page)
           end
         end
         all_events
@@ -193,7 +193,7 @@ module WeeklyLocalEvents
       # @param current_url [String] the current page URL
       # @param next_page [Integer] the next page number to try
       # @return [Boolean]
-      def has_next_page?(_current_url, next_page)
+      def next_page?(_current_url, next_page)
         next_page <= 5
       end
 
@@ -325,7 +325,7 @@ module WeeklyLocalEvents
         minutes = ::Regexp.last_match(2).to_i
         # Convert from UTC to CST (UTC-6) for display
         hours = (hours - 6) % 24
-        format('%02d:%02d', hours, minutes)
+        format('%<hours>02d:%<minutes>02d', hours: hours, minutes: minutes)
       end
 
       # Extract the venue from JSON-LD Event data.

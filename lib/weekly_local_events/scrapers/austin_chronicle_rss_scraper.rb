@@ -24,6 +24,12 @@ module WeeklyLocalEvents
     class AustinChronicleRSSScraper < BaseScraper
       BASE_URL = 'https://www.austinchronicle.com'
       RSS_URL = 'https://www.austinchronicle.com/rss/chronic.xml'
+      # Namespace map for XPath queries on RSS documents.
+      NAMESPACES = {
+        'dc' => 'http://purl.org/dc/elements/1.1/',
+        'content' => 'http://purl.org/rss/1.0/modules/content/',
+        'atom' => 'http://www.w3.org/2005/Atom'
+      }.freeze
 
       # @param config [Config, Hash, nil] scraper configuration
       def initialize(config = nil)
@@ -127,15 +133,6 @@ module WeeklyLocalEvents
 
         raise ScraperError, "Failed after #{budget} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
       end
-
-      # Namespace map for XPath queries on RSS documents.
-      #
-      # @return [Hash]
-      NAMESPACES = {
-        'dc' => 'http://purl.org/dc/elements/1.1/',
-        'content' => 'http://purl.org/rss/1.0/modules/content/',
-        'atom' => 'http://www.w3.org/2005/Atom'
-      }.freeze
 
       # Execute an XPath query with RSS namespace support.
       #

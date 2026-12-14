@@ -262,7 +262,7 @@ module WeeklyLocalEvents
 
         # Convert "food-and-drink" to "Food and drink"
         parts = category.split('-')
-        parts.map.with_index { |part, i| i == 0 ? part.capitalize : part }.join(' ')
+        parts.map.with_index { |part, i| i.zero? ? part.capitalize : part }.join(' ')
       end
 
       # Extract the event image URL from a node.
@@ -277,12 +277,12 @@ module WeeklyLocalEvents
         return nil unless src
 
         # Use the largest available image
-        srcSet = img_el['srcSet']
-        if srcSet
-          # Parse srcSet for the largest image
-          largest = srcSet.split(',').map(&:strip).sort_by do |part|
-            part.match(/\s*(\d+)w\s*$/)&.[](1)&.to_i || 0
-          end.last
+        src_set = img_el['srcSet']
+        if src_set
+          # Parse src_set for the largest image
+          largest = src_set.split(',').map(&:strip).max_by do |part|
+            part.match(/\s*(\d+)w\s*$/)&.[](1).to_i
+          end
           return largest.split(/\s+/).first if largest
         end
 
@@ -293,7 +293,7 @@ module WeeklyLocalEvents
       #
       # @param doc [Nokogiri::HTML::Document]
       # @return [Boolean]
-      def has_load_more?(doc)
+      def load_more?(doc)
         load_more = doc.at_css('button.eds-btn--button.eds-btn--neutral')
         return false unless load_more
 
