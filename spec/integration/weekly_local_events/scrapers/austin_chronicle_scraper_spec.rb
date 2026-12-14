@@ -10,8 +10,11 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleScraper do
   let(:config) { WeeklyLocalEvents::Config.defaults_only }
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
+    # rate_limit_delay: 0 keeps the retry backoff (which scales with it)
+    # instant; max_retries stays at the default 3, so attempt counts are
+    # still exercised exactly as before.
     { name: 'austin_chronicle', base_url: 'https://www.austinchronicle.com',
-      date_range: date_range, user_agent: 'TestBot/1.0' }
+      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0 }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 

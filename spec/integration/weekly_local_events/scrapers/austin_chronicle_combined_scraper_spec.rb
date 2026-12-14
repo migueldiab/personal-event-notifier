@@ -3,6 +3,7 @@
 require 'spec_helper'
 require 'webmock/rspec'
 require 'weekly_local_events/scrapers/austin_chronicle_combined_scraper'
+require 'weekly_local_events/scrapers/austin_chronicle_scraper'
 
 RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   subject(:scraper) { described_class.new(config) }
@@ -15,6 +16,13 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
   let(:rss_scraper) { WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper.new(config_with_range) }
+  # Inner HTML scrapers are built inside #scrape_html from @config (a Config
+  # object), so a hash rate_limit_delay never reaches them and their retry
+  # backoff really sleeps. Mirror the RSS stub below: hand back a prebuilt
+  # instance with rate_limit_delay: 0 so every retry attempt still runs.
+  let(:html_scraper) do
+    WeeklyLocalEvents::Scrapers::AustinChronicleScraper.new(config_with_range.merge(rate_limit_delay: 0))
+  end
   let(:sample_html) do
     <<~HTML
       <li class="fdn-pres-item uk-child-width-1-1@show-grid">
@@ -76,6 +84,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleCombinedScraper do
   before do
     allow(rss_scraper).to receive(:fetch_raw).and_return(sample_rss)
     allow(WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper).to receive(:new).and_return(rss_scraper)
+    allow(WeeklyLocalEvents::Scrapers::AustinChronicleScraper).to receive(:new).and_return(html_scraper)
   end
 
   describe '#initialize' do

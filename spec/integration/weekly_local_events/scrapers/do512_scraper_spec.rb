@@ -13,7 +13,7 @@ RSpec.describe WeeklyLocalEvents::Scrapers::Do512Scraper do
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
     { name: 'do512', base_url: 'https://www.do512.com',
-      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0.1, pages: 2 }
+      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0, pages: 2 }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 

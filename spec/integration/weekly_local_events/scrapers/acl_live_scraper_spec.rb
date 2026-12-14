@@ -73,6 +73,15 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ACLLiveScraper do
     HTML
   end
 
+  # #initialize forces rate_limit_delay to 3.0, so specs cannot zero it via
+  # config. Stub #sleep on the instances instead: retry attempts and the
+  # pagination loop still run, only the wall-clock waits disappear. No
+  # example here asserts pacing durations (the 3.0 default itself is still
+  # asserted via #rate_limit_delay below).
+  before do
+    [scraper, scraper_with_range].each { |instance| allow(instance).to receive(:sleep) }
+  end
+
   describe '#initialize' do
     it 'sets the name to acl_live' do
       expect(scraper.name).to eq('acl_live')
@@ -365,6 +374,10 @@ RSpec.describe WeeklyLocalEvents::Scrapers::ACLLiveScraper do
     end
     let(:live_scraper) { described_class.new(config_with_range) }
     let(:empty_json) { '""' }
+
+    # Same #sleep stub as the outer group, for this group's own instance:
+    # the inter-page sleep(rate_limit_delay) must not really wait 3s.
+    before { allow(live_scraper).to receive(:sleep) }
 
     it 'walks the AJAX pages and returns every unique event' do
       stub_request(:get, 'https://www.acllive.com/events')

@@ -264,6 +264,9 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
     it 'handles network failures gracefully' do
       stub_request(:get, 'https://www.austinchronicle.com/rss/chronic.xml')
         .to_raise(Errno::ECONNREFUSED)
+      # #fetch_raw sleeps a hardcoded 2**attempts between attempts, which no
+      # config can zero; stub #sleep so all 3 attempts still run instantly.
+      allow(scraper_with_range).to receive(:sleep)
 
       events = scraper_with_range.events
       expect(events).to be_an(Array)
