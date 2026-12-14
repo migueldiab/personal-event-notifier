@@ -1,10 +1,5 @@
 # CI for the split test suite (see docs/TESTING.md).
 #
-# Stacked-PR rollout: pull_request targets both `main` and
-# `add_bigpickle_fixes` (likewise for push) because PRs are currently stacked
-# during the test-suite reorg. Once those stacked PRs merge, trim both branch
-# lists below to just `main`.
-#
 # No Gemfile.lock is committed (it is gitignored), and .bundle/config
 # (BUNDLE_PATH: vendor/bundle) is gitignored too, so CI does not depend on a
 # local vendor/ checkout: ruby/setup-ruby's bundler cache resolves the Gemfile
@@ -18,11 +13,9 @@ name: CI
   push:
     branches:
       - main
-      - add_bigpickle_fixes
   pull_request:
     branches:
       - main
-      - add_bigpickle_fixes
   workflow_dispatch:
   schedule:
     # Weekly full run (Mondays 06:00 UTC) so cassette/contract drift and

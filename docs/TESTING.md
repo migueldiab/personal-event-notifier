@@ -170,9 +170,8 @@ and flaky, and CI pays for every second of them. The existing patterns:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on push and pull requests to `main` and
-`add_bigpickle_fixes` (stacked-PR bases during the reorg; trim to `main`
-once those merge), on manual `workflow_dispatch`, and on a weekly schedule
+`.github/workflows/ci.yml` runs on push and pull requests to `main`,
+on manual `workflow_dispatch`, and on a weekly schedule
 (Mondays 06:00 UTC) so cassette/contract drift surfaces even with no PR open.
 A `concurrency` group cancels superseded runs for the same ref, and the
 workflow requests only `contents: read`.
