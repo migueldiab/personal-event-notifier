@@ -32,7 +32,8 @@ module WeeklyLocalEvents
     # the digest without an explicit opt-in. Maps the source name to the
     # config predicate that gates registration.
     OPT_IN_SCRAPERS = {
-      'cedar_park_calendar' => :enable_cedar_park_calendar?
+      'cedar_park_calendar' => :enable_cedar_park_calendar?,
+      'eventbrite_api' => :eventbrite_api_enabled?
     }.freeze
 
     # Map of scraper names to their class constants.
@@ -51,7 +52,9 @@ module WeeklyLocalEvents
       'cedar_park' => 'WeeklyLocalEvents::Scrapers::CedarParkScraper',
       # Archived Wayback snapshot only — opt-in, never a live source:
       # the live calendar/API host is Cloudflare-blocked.
-      'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper'
+      'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper',
+      # Authenticated Eventbrite API v3. Requires credentials + explicit sources.
+      'eventbrite_api' => 'WeeklyLocalEvents::Scrapers::EventbriteApiScraper'
     }.freeze
 
     def initialize(config = nil)

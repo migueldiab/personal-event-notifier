@@ -176,4 +176,82 @@ RSpec.describe WeeklyLocalEvents::Config do
       end
     end
   end
+
+  describe 'Eventbrite API opt-in configuration' do
+    let(:eventbrite_env_keys) do
+      %w[EVENTBRITE_PRIVATE_TOKEN EVENTBRITE_CLIENT_ID EVENTBRITE_CLIENT_SECRET EVENTBRITE_SOURCES_PATH]
+    end
+
+    around do |example|
+      originals = eventbrite_env_keys.to_h { |name| [name, ENV.delete(name)] }
+      example.run
+    ensure
+      originals.each { |name, value| value.nil? ? ENV.delete(name) : (ENV[name] = value) }
+    end
+
+    it 'exposes eventbrite_sources from YAML when it is an array' do
+      sources = [{ 'type' => 'venue', 'id' => '100', 'endpoint' => '/v3/venues/100/events/' }]
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => sources).to_yaml)
+
+      expect(described_class.new.eventbrite_sources).to eq(sources)
+    end
+
+    it 'returns nil for eventbrite_sources when not an array' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => 'nope').to_yaml)
+
+      expect(described_class.new.eventbrite_sources).to be_nil
+    end
+
+    it 'reads eventbrite_sources_path from YAML' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources_path' => '/tmp/sources.json').to_yaml)
+
+      expect(described_class.new.eventbrite_sources_path).to eq('/tmp/sources.json')
+    end
+
+    it 'reads EVENTBRITE_SOURCES_PATH from ENV' do
+      ENV['EVENTBRITE_SOURCES_PATH'] = '/tmp/env-sources.json'
+
+      expect(described_class.new.eventbrite_sources_path).to eq('/tmp/env-sources.json')
+    end
+
+    it 'is disabled by default' do
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is disabled when credentials are present but no sources are configured' do
+      ENV['EVENTBRITE_PRIVATE_TOKEN'] = 'token'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is disabled when sources are configured but credentials are missing' do
+      File.write(config_path, yaml_content.merge('eventbrite_sources_path' => '/tmp/sources.json').to_yaml)
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+
+    it 'is enabled when private token and sources path are configured' do
+      ENV['EVENTBRITE_PRIVATE_TOKEN'] = 'token'
+      ENV['EVENTBRITE_SOURCES_PATH'] = '/tmp/sources.json'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(true)
+    end
+
+    it 'is enabled when client id/secret and YAML sources are configured' do
+      sources = [{ 'type' => 'venue', 'id' => '100', 'endpoint' => '/v3/venues/100/events/' }]
+      File.write(config_path, yaml_content.merge('eventbrite_sources' => sources).to_yaml)
+      ENV['EVENTBRITE_CLIENT_ID'] = 'id'
+      ENV['EVENTBRITE_CLIENT_SECRET'] = 'secret'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(true)
+    end
+
+    it 'does not enable from unrelated lowercased env leakage' do
+      # apply_env_overrides lowercases all env keys into raw; ensure an unrelated
+      # key does not count as credential/source configuration.
+      ENV['EVENTBRITE_SOMETHING_ELSE'] = 'present'
+
+      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+    end
+  end
 end

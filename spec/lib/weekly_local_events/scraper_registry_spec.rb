@@ -328,4 +328,59 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
       end
     end
   end
+
+  describe 'Eventbrite API opt-in registration' do
+    let(:registered_names) { described_class::KNOWN_SCRAPERS.keys }
+
+    it 'maps eventbrite_api to the EventbriteApiScraper class' do
+      expect(described_class::KNOWN_SCRAPERS['eventbrite_api'])
+        .to eq('WeeklyLocalEvents::Scrapers::EventbriteApiScraper')
+    end
+
+    it 'does not list eventbrite_api in DEFAULT_SCRAPERS' do
+      expect(described_class::DEFAULT_SCRAPERS).not_to include('eventbrite_api')
+    end
+
+    it 'registers eventbrite_api as a unique known scraper name' do
+      expect(registered_names.count('eventbrite_api')).to eq(1)
+      expect(registered_names).to eq(registered_names.uniq)
+    end
+
+    context 'when the opt-in gate is absent or false' do
+      it 'skips eventbrite_api when config does not expose the predicate' do
+        config = double('config', sites: [], enabled_scrapers: %w[eventbrite_api], logger: logger)
+
+        expect(described_class.new(config).all.map(&:name)).not_to include('eventbrite_api')
+      end
+
+      it 'skips eventbrite_api when the gate returns false' do
+        config = double('config', sites: [], enabled_scrapers: %w[eventbrite_api],
+                                  eventbrite_api_enabled?: false, logger: logger)
+        registry = described_class.new(config)
+
+        expect(registry.all.map(&:name)).not_to include('eventbrite_api')
+        expect(registry.active.map(&:name)).not_to include('eventbrite_api')
+      end
+    end
+
+    context 'when the opt-in gate is true' do
+      let(:config) do
+        double(
+          'config',
+          sites: [],
+          enabled_scrapers: %w[eventbrite_api],
+          eventbrite_api_enabled?: true,
+          logger: logger
+        )
+      end
+
+      it 'registers eventbrite_api in #all' do
+        expect(described_class.new(config).all.map(&:name)).to include('eventbrite_api')
+      end
+
+      it 'includes eventbrite_api in #active when config lists it' do
+        expect(described_class.new(config).active.map(&:name)).to include('eventbrite_api')
+      end
+    end
+  end
 end

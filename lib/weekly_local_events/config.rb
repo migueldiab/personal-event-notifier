@@ -69,6 +69,33 @@ module WeeklyLocalEvents
       @enable_cedar_park_calendar
     end
 
+    # Optional Eventbrite API v3 source configuration.
+    # `eventbrite_sources` is expected as a YAML array of source entries
+    # (hashes with endpoint/id/type). `eventbrite_sources_path` points to a
+    # JSON file containing such entries and may be set via ENV.
+    #
+    # @return [Array, nil]
+    def eventbrite_sources
+      value = raw['eventbrite_sources']
+      value.is_a?(Array) ? value : nil
+    end
+
+    # @return [String, nil]
+    def eventbrite_sources_path
+      value = raw['eventbrite_sources_path']
+      return value.to_s unless value.nil? || value.to_s.strip.empty?
+
+      env = ENV.fetch('EVENTBRITE_SOURCES_PATH', nil)
+      env.nil? || env.to_s.strip.empty? ? nil : env.to_s
+    end
+
+    # Opt-in gate for the Eventbrite API v3 scraper.
+    # Requires usable credentials AND at least one configured source entry/path.
+    # @return [Boolean]
+    def eventbrite_api_enabled?
+      eventbrite_credentials_present? && eventbrite_sources_configured?
+    end
+
     def logger
       @logger ||= begin
         level = Logger.const_get(log_level.upcase)
@@ -126,6 +153,30 @@ module WeeklyLocalEvents
 
     def truthy?(value)
       value == true || value.to_s.strip.casecmp?('true')
+    end
+
+    def eventbrite_credentials_present?
+      !eventbrite_private_token.to_s.strip.empty? ||
+        (!eventbrite_client_id.to_s.strip.empty? && !eventbrite_client_secret.to_s.strip.empty?)
+    end
+
+    def eventbrite_private_token
+      ENV.fetch('EVENTBRITE_PRIVATE_TOKEN', nil)
+    end
+
+    def eventbrite_client_id
+      ENV.fetch('EVENTBRITE_CLIENT_ID', nil)
+    end
+
+    def eventbrite_client_secret
+      ENV.fetch('EVENTBRITE_CLIENT_SECRET', nil)
+    end
+
+    def eventbrite_sources_configured?
+      sources = eventbrite_sources
+      return true if sources.is_a?(Array) && !sources.empty?
+
+      !eventbrite_sources_path.to_s.strip.empty?
     end
   end
 
