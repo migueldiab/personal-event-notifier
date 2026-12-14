@@ -144,6 +144,7 @@ end
 # ─── Load configuration ───────────────────────────────────────────────────────
 
 begin
+  WeeklyLocalEvents::Config.load_env_file
   config = WeeklyLocalEvents::Config.new
 rescue WeeklyLocalEvents::ConfigError => e
   $stderr.puts "Configuration error: #{e.message}"

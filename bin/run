@@ -4,5 +4,6 @@
 require "bundler/setup"
 require "weekly_local_events"
 
+WeeklyLocalEvents::Config.load_env_file
 app = WeeklyLocalEvents::Application.new
 app.run

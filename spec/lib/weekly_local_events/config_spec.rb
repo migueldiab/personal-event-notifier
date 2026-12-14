@@ -36,6 +36,7 @@ RSpec.describe WeeklyLocalEvents::Config do
 
   before do
     File.write(config_path, yaml_content.to_yaml)
+    allow(File).to receive(:expand_path).and_call_original
     allow(File).to receive(:expand_path).with('~/.hermes/weekly_local_events/config.yml')
                                         .and_return(config_path)
   end
@@ -111,6 +112,73 @@ RSpec.describe WeeklyLocalEvents::Config do
     end
   end
 
+  describe 'ENV allowlist' do
+    around do |example|
+      originals = %w[CI PATH_SHOULD_NOT_LEAK FOO_BAR_BAZ].to_h { |k| [k, ENV.fetch(k, nil)] }
+      ENV['CI'] = 'true'
+      ENV['PATH_SHOULD_NOT_LEAK'] = '/tmp/nope'
+      ENV['FOO_BAR_BAZ'] = 'surprise'
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+      ENV.delete('CI')
+      ENV.delete('PATH_SHOULD_NOT_LEAK')
+      ENV.delete('FOO_BAR_BAZ')
+    end
+
+    it 'does not copy arbitrary ENV vars into raw config' do
+      config = described_class.new
+
+      expect(config.send(:raw)).not_to have_key('ci')
+      expect(config.send(:raw)).not_to have_key('path_should_not_leak')
+      expect(config.send(:raw)).not_to have_key('foo_bar_baz')
+    end
+
+    it 'keeps unrelated ENV vars from affecting settings' do
+      config = described_class.new
+
+      expect(config.log_level).to eq('DEBUG')
+      expect(config.sites).to eq(%w[austin_chronicle do512])
+    end
+  end
+
+  describe 'CSV ENV list normalization' do
+    around do |example|
+      originals = %w[AUSTIN_EVENT_SITES ENABLED_SCRAPERS].to_h { |k| [k, ENV.fetch(k, nil)] }
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+    end
+
+    it 'parses comma-separated AUSTIN_EVENT_SITES into an array' do
+      ENV['AUSTIN_EVENT_SITES'] = 'austin_chronicle, do512, cedar_park'
+
+      config = described_class.new
+
+      expect(config.sites).to eq(%w[austin_chronicle do512 cedar_park])
+    end
+
+    it 'parses comma-separated ENABLED_SCRAPERS into an array' do
+      ENV['ENABLED_SCRAPERS'] = 'austin_chronicle,visit_cedar_park'
+
+      config = described_class.new
+
+      expect(config.enabled_scrapers).to eq(%w[austin_chronicle visit_cedar_park])
+    end
+
+    it 'still accepts YAML array values for sites/enabled_scrapers' do
+      File.write(config_path, yaml_content.merge(
+        'sites' => %w[austin_chronicle cedar_park],
+        'enabled_scrapers' => %w[cedar_park]
+      ).to_yaml)
+
+      config = described_class.new
+
+      expect(config.sites).to eq(%w[austin_chronicle cedar_park])
+      expect(config.enabled_scrapers).to eq(%w[cedar_park])
+    end
+  end
+
   describe '#logger' do
     it 'returns a Logger with the configured level' do
       config = described_class.new
@@ -174,6 +242,61 @@ RSpec.describe WeeklyLocalEvents::Config do
       it 'accepts the string true' do
         expect(described_class.new.enable_cedar_park_calendar?).to be(true)
       end
+    end
+  end
+
+  describe '.load_env_file' do
+    let(:env_file) { Tempfile.new(['dotenv', '.env']) }
+
+    after do
+      env_file.close!
+    end
+
+    around do |example|
+      originals = %w[DOTENV_TEST_VALUE DOTENV_EXISTING_VALUE].to_h { |k| [k, ENV.fetch(k, nil)] }
+      example.run
+    ensure
+      originals.each { |k, v| v.nil? ? ENV.delete(k) : (ENV[k] = v) }
+      ENV.delete('DOTENV_TEST_VALUE')
+      ENV.delete('DOTENV_EXISTING_VALUE')
+    end
+
+    it 'loads values from a temp .env file' do
+      File.write(env_file.path, "DOTENV_TEST_VALUE=loaded\n")
+
+      described_class.load_env_file(env_file.path)
+
+      expect(ENV.fetch('DOTENV_TEST_VALUE', nil)).to eq('loaded')
+    end
+
+    it 'does not override pre-existing ENV values' do
+      ENV['DOTENV_EXISTING_VALUE'] = 'already-set'
+      File.write(env_file.path, "DOTENV_EXISTING_VALUE=from-file\n")
+
+      described_class.load_env_file(env_file.path)
+
+      expect(ENV.fetch('DOTENV_EXISTING_VALUE', nil)).to eq('already-set')
+    end
+
+    it 'is harmless when the file is missing' do
+      expect { described_class.load_env_file('/tmp/definitely-missing-weekly-local-events.env') }
+        .not_to raise_error
+    end
+
+    it 'uses the project-root .env as the default path' do
+      expected = File.expand_path('../../../.env', __dir__)
+
+      expect(described_class.default_project_env_path).to eq(expected)
+    end
+  end
+
+  describe 'constructor behavior' do
+    it 'does not auto-load the project .env file' do
+      allow(described_class).to receive(:load_env_file)
+
+      described_class.new
+
+      expect(described_class).not_to have_received(:load_env_file)
     end
   end
 

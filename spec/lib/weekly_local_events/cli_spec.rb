@@ -34,6 +34,7 @@ RSpec.describe 'weekly_local_events CLI' do # rubocop:disable RSpec/DescribeClas
     end
 
     before do
+      allow(WeeklyLocalEvents::Config).to receive(:load_env_file)
       allow(WeeklyLocalEvents::Config).to receive(:new).and_return(config)
       allow(WeeklyLocalEvents::ScraperRegistry).to receive(:new).and_return(registry)
       allow(WeeklyLocalEvents::Aggregator).to receive(:new).and_return(aggregator)
@@ -51,6 +52,20 @@ RSpec.describe 'weekly_local_events CLI' do # rubocop:disable RSpec/DescribeClas
       expect(registry).not_to have_received(:all)
       expect(cedar_scraper).to have_received(:scrape)
       expect(rss_scraper).not_to have_received(:scrape)
+    end
+
+    it 'loads the project .env before constructing config' do
+      call_order = []
+      allow(WeeklyLocalEvents::Config).to receive(:load_env_file) { call_order << :load_env_file }
+      allow(WeeklyLocalEvents::Config).to receive(:new) do
+        call_order << :config_new
+        config
+      end
+
+      _output, exit_status = run_cli('weekly_local_sites', 'all', '--json')
+
+      expect(exit_status).to eq(0)
+      expect(call_order).to eq(%i[load_env_file config_new])
     end
 
     def run_cli(*argv)
