@@ -234,14 +234,14 @@ RSpec.describe WeeklyLocalEvents::Scrapers::StubbssScraper do
       expect(build_scraper(rate_limit_delay: nil, request_delay: 7.5).rate_limit_delay).to eq(7.5)
     end
 
-    it "waits the configured delay before giving up on a failed request" do
+    it "waits the configured delay between attempts before giving up" do
       polite = build_scraper(rate_limit_delay: 0.25, max_retries: 2)
       allow(polite).to receive(:sleep)
       stub_request(:get, events_url).to_return(status: 500)
 
       expect(polite.events).to eq([])
       expect(polite).to have_received(:sleep).with(0.25).once
-      expect(a_request(:get, events_url)).to have_been_made.once
+      expect(a_request(:get, events_url)).to have_been_made.twice
     end
 
     it "does not back off at all when max_retries is one" do

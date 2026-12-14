@@ -169,6 +169,29 @@ rescue StandardError => e
   logger = Logger.new($stderr).tap { |l| l.level = Logger::WARN }
 end
 
+# ─── Notification helper ──────────────────────────────────────────────────────
+
+# Notifier#notify answers with a TelegramResponse instead of raising, so the
+# response has to be inspected or a rejected send looks like success.
+#
+# @return [Boolean] true only when the message was accepted
+def deliver_notification(config, events, logger)
+  response = WeeklyLocalEvents::Notifier.new(config).notify(events)
+
+  if response.nil?
+    logger.error "Telegram notification failed: notifications are not configured"
+    return false
+  end
+
+  unless response.success?
+    logger.error "Telegram notification failed: #{response.error}"
+    return false
+  end
+
+  logger.info "Telegram notification sent (#{events.size} events)."
+  true
+end
+
 # ─── Subcommand: weekly_local_sites ───────────────────────────────────────────
 
 if options[:subcommand] == "weekly_local_sites"
@@ -202,14 +225,9 @@ if options[:subcommand] == "weekly_local_sites"
       aggregated = aggregator.aggregate(all_events)
 
       # Telegram notification (skipped in dry-run mode)
+      notified = true
       if options[:notify] && !options[:dry_run]
-        begin
-          notifier = WeeklyLocalEvents::Notifier.new(config)
-          notifier.notify(aggregated)
-          logger.info "Telegram notification sent."
-        rescue StandardError => e
-          logger.error "Telegram notification failed: #{e.class} - #{e.message}"
-        end
+        notified = deliver_notification(config, aggregated, logger)
       end
 
       # Output
@@ -227,6 +245,7 @@ if options[:subcommand] == "weekly_local_sites"
         end
       end
 
+      exit EXIT_ERROR if options[:notify] && !options[:dry_run] && !notified
       exit aggregated.empty? ? EXIT_NO_EVENTS : EXIT_SUCCESS
     rescue StandardError => e
       $stderr.puts "Error: #{e.class} - #{e.message}"
@@ -248,14 +267,9 @@ if options[:subcommand] == "weekly_local_sites"
       aggregated = aggregator.aggregate(events)
 
       # Telegram notification (skipped in dry-run mode)
+      notified = true
       if options[:notify] && !options[:dry_run]
-        begin
-          notifier = WeeklyLocalEvents::Notifier.new(config)
-          notifier.notify(aggregated)
-          logger.info "Telegram notification sent."
-        rescue StandardError => e
-          logger.error "Telegram notification failed: #{e.class} - #{e.message}"
-        end
+        notified = deliver_notification(config, aggregated, logger)
       end
 
       # Output
@@ -273,6 +287,7 @@ if options[:subcommand] == "weekly_local_sites"
         end
       end
 
+      exit EXIT_ERROR if options[:notify] && !options[:dry_run] && !notified
       exit aggregated.empty? ? EXIT_NO_EVENTS : EXIT_SUCCESS
     rescue WeeklyLocalEvents::NotFoundError => e
       $stderr.puts "Error: #{e.message}"
@@ -307,6 +322,12 @@ begin
     summary.events.each do |event|
       puts "  #{event.to_cli_line}"
     end
+  end
+
+  notification = summary.notification
+  if options[:notify] && !options[:dry_run] && !(notification && notification.success?)
+    $stderr.puts "Notification failed: #{notification ? notification.error : "not attempted"}"
+    exit EXIT_ERROR
   end
 
   exit summary.total == 0 ? EXIT_NO_EVENTS : EXIT_SUCCESS

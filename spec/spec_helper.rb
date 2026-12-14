@@ -26,7 +26,7 @@ require "faker"
 
 WebMock.disable_net_connect!(allow_localhost: true)
 
-VCR_CASSETTE_DIR = "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes"
+VCR_CASSETTE_DIR = File.expand_path("fixtures/vcr_cassettes", __dir__)
 FileUtils.mkdir_p(VCR_CASSETTE_DIR)
 
 VCR.configure do |config|

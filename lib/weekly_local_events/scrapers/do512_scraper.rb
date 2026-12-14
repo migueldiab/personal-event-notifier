@@ -178,9 +178,13 @@ module WeeklyLocalEvents
 
       # Perform the actual HTTP request with anti-bot measures.
       #
+      # The signature must stay compatible with BaseScraper#perform_request or
+      # callers that pass extra headers fail with ArgumentError.
+      #
       # @param uri [URI] the URI to fetch
+      # @param extra_headers [Hash] additional request headers
       # @return [Net::HTTPResponse]
-      def perform_request(uri)
+      def perform_request(uri, extra_headers = {})
         require "net/http"
 
         # Rotate User-Agent for anti-bot evasion
@@ -193,6 +197,7 @@ module WeeklyLocalEvents
         request["Accept-Encoding"] = "gzip, deflate"
         request["Connection"] = "keep-alive"
         request["Upgrade-Insecure-Requests"] = "1"
+        extra_headers.each { |key, value| request[key] = value.to_s }
 
         # Set cookies from config
         unless cookies.empty?
@@ -220,8 +225,7 @@ module WeeklyLocalEvents
 
         @max_retries.times do |attempt|
           begin
-            uri = URI(url)
-            response = perform_request(uri)
+            response = http_get_resolved(url, {}, MAX_REDIRECTS)
 
             case response
             when Net::HTTPSuccess

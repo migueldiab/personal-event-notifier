@@ -23,8 +23,8 @@ require "weekly_local_events/eventbrite_api_client"
 require "weekly_local_events/event_store"
 require "weekly_local_events/scrapers/eventbrite_scraper"
 
-DEFAULT_SOURCES = "/home/madrax/.hermes/kanban/boards/weekly-local-events/attachments/t_bce122ee/austin_eventbrite_sources.json"
-DEFAULT_OUTPUT = "/home/madrax/src/ai/WeeklyLocalEvents/data/eventbrite_events.json"
+DEFAULT_SOURCES = File.expand_path("../data/eventbrite_sources.json", __dir__)
+DEFAULT_OUTPUT = File.expand_path("../data/eventbrite_events.json", __dir__)
 
 sources_path = ARGV[0].to_s.empty? ? DEFAULT_SOURCES : ARGV[0]
 output_path = ARGV[1].to_s.empty? ? DEFAULT_OUTPUT : ARGV[1]

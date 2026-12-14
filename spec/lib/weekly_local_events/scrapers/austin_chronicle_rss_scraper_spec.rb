@@ -247,6 +247,20 @@ RSpec.describe WeeklyLocalEvents::Scrapers::AustinChronicleRSSScraper do
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
     end
 
+    it "reads retries and the user agent from a Config, not only a Hash" do
+      stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+        .to_return(status: 200, body: sample_rss, headers: { "Content-Type" => "application/rss+xml" })
+
+      # `scraper` is built from a Config instance; Config is not a Hash, so
+      # indexing it in #fetch_raw raised NoMethodError and the source returned
+      # no events in production while the hash-configured examples passed.
+      body = scraper.send(:fetch_raw, "https://www.austinchronicle.com/rss/chronic.xml")
+
+      expect(body).to include("<item>")
+      expect(a_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
+        .with(headers: { "User-Agent" => scraper.user_agent })).to have_been_made.once
+    end
+
     it "handles network failures gracefully" do
       stub_request(:get, "https://www.austinchronicle.com/rss/chronic.xml")
         .to_raise(Errno::ECONNREFUSED)

@@ -35,8 +35,9 @@ module WeeklyLocalEvents
       events = scrape_all
       aggregated = aggregate(events)
       result = notification_result(aggregated, dry_run: dry_run, notify: notify)
-      log_info "Run complete. Found #{aggregated.size} events, notification #{result.to_s.downcase}."
-      Summary.new(total: aggregated.size, sources: aggregated.map(&:source).tally, events: aggregated)
+      log_info "Run complete. Found #{aggregated.size} events, #{result}."
+      Summary.new(total: aggregated.size, sources: aggregated.map(&:source).tally,
+                  events: aggregated, notification: result)
     end
 
     # Run a single scraper and return its events.
@@ -72,13 +73,24 @@ module WeeklyLocalEvents
       aggregator.aggregate(events)
     end
 
-    # Delegate to the notifier to send aggregated events.
+    # Delegate to the notifier and report what actually happened. Notifier#notify
+    # returns a TelegramResponse instead of raising, so the response - not the
+    # absence of an exception - decides the result.
     #
     # @param events [Array<Event>]
     # @return [NotificationResult]
     def notify(events)
-      notifier.notify(events)
-      NotificationResult.new(success: true, events_sent: events.size)
+      response = notifier.notify(events)
+
+      if response.nil?
+        log_error "Notification skipped: notifications are not configured"
+        NotificationResult.new(success: false, events_sent: 0, error: "notifications not configured")
+      elsif !response.success?
+        log_error "Notification failed: #{response.error}"
+        NotificationResult.new(success: false, events_sent: 0, error: response.error)
+      else
+        NotificationResult.new(success: true, events_sent: events.size)
+      end
     rescue StandardError => e
       log_error "Notification failed: #{e.message}"
       NotificationResult.new(success: false, events_sent: 0, error: e.message)

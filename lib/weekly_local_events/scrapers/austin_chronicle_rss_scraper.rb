@@ -89,17 +89,19 @@ module WeeklyLocalEvents
         uri = URI(url)
         raise ArgumentError, "Invalid URL: #{url}" unless uri.scheme && uri.host
 
-        max_retries = @config[:max_retries] || 3
+        # Read the inherited readers rather than indexing @config: Config is not
+        # a Hash, so config[:max_retries] raised NoMethodError in production.
+        budget = max_retries.positive? ? max_retries : 1
         attempts = 0
         last_error = nil
 
-        while attempts < max_retries
+        while attempts < budget
           attempts += 1
           begin
             http = Net::HTTP.new(uri.host, uri.port)
             http.use_ssl = (uri.scheme == "https")
             request = Net::HTTP::Get.new(uri.request_uri)
-            request["User-Agent"] = @config[:user_agent] || default_user_agent
+            request["User-Agent"] = user_agent
             request["Accept"] = "application/rss+xml, application/xml, text/xml"
 
             response = http.request(request)
@@ -117,12 +119,12 @@ module WeeklyLocalEvents
             raise
           rescue StandardError => e
             last_error = e
-            log_error "Attempt #{attempts}/#{max_retries} for #{url}: #{e.class} - #{e.message}"
-            sleep(2**attempts) if attempts < max_retries
+            log_error "Attempt #{attempts}/#{budget} for #{url}: #{e.class} - #{e.message}"
+            sleep(2**attempts) if attempts < budget
           end
         end
 
-        raise ScraperError, "Failed after #{max_retries} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
+        raise ScraperError, "Failed after #{budget} attempts for #{url}: #{last_error&.class} - #{last_error&.message}"
       end
 
       # Namespace map for XPath queries on RSS documents.

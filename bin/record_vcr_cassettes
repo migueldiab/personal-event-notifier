@@ -23,7 +23,9 @@ require "webmock"
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
 require "weekly_local_events/archived_snapshot_fetcher"
 
-CASSETTE_DIR = ENV.fetch("VCR_CASSETTE_DIR", "/home/madrax/src/ai/WeeklyLocalEvents/spec/fixtures/vcr_cassettes")
+CASSETTE_DIR = ENV.fetch("VCR_CASSETTE_DIR") do
+  File.expand_path("../spec/fixtures/vcr_cassettes", __dir__)
+end
 TOKEN_PLACEHOLDER = "TOKEN_REDACTED"
 BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " \
                      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
