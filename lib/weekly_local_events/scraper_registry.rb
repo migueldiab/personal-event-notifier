@@ -25,6 +25,7 @@ module WeeklyLocalEvents
       do512
       community_impact
       eventbrite_austin
+      eventbrite_api
       acl_live
       stubbss
       paramount_austin
@@ -32,9 +33,9 @@ module WeeklyLocalEvents
       cedar_park
     ].freeze
 
-    # Sources whose live fetch path is not proven and which must never reach
-    # the digest without an explicit opt-in. Maps the source name to the
-    # config predicate that gates registration.
+    # Sources gated by a config predicate. Eventbrite API needs credentials;
+    # its venue sources are discovered automatically. The archived Cedar Park
+    # calendar stays strictly opt-in.
     OPT_IN_SCRAPERS = {
       'cedar_park_calendar' => :enable_cedar_park_calendar?,
       'eventbrite_api' => :eventbrite_api_enabled?
@@ -57,7 +58,8 @@ module WeeklyLocalEvents
       # Archived Wayback snapshot only — opt-in, never a live source:
       # the live calendar/API host is Cloudflare-blocked.
       'cedar_park_calendar' => 'WeeklyLocalEvents::Scrapers::CedarParkCalendarScraper',
-      # Authenticated Eventbrite API v3. Requires credentials + explicit sources.
+      # Authenticated Eventbrite API v3. Credential-gated; venues are discovered
+      # automatically unless an explicit source override is configured.
       'eventbrite_api' => 'WeeklyLocalEvents::Scrapers::EventbriteApiScraper'
     }.freeze
 
@@ -85,7 +87,7 @@ module WeeklyLocalEvents
     # Auto-register all known scrapers from KNOWN_SCRAPERS.
     #
     # Only registers classes that exist (resolves NameError gracefully).
-    # Opt-in sources are skipped unless their config flag is enabled.
+    # Gated sources are skipped unless their config predicate is enabled.
     #
     # @return [nil]
     def register_all

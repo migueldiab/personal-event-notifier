@@ -9,10 +9,10 @@ the code itself contains no scheduler.
 ## Features
 
 - **Multi-source scraping:** Austin Chronicle, Do512, Community Impact,
-  Eventbrite (public Austin HTML, plus an opt-in authenticated API source —
-  see below), ACL Live, Stubb's, Paramount Austin, Visit Cedar Park, and the
-  City of Cedar Park's public RSS calendar (`cedar_park`, the authoritative
-  default Cedar Park source).
+  Eventbrite (public Austin HTML, plus an authenticated API source with
+  automatic venue discovery — see below), ACL Live, Stubb's, Paramount Austin,
+  Visit Cedar Park, and the City of Cedar Park's public RSS calendar
+  (`cedar_park`, the authoritative default Cedar Park source).
 - **Aggregation:** normalizes prices, deduplicates, filters by date range,
   sorts by date, and enriches events (venue geocoding, category normalization).
 - **Telegram alerts (opt-in):** sends the aggregated digest via
@@ -92,7 +92,11 @@ variables are ignored. The two list variables are parsed as comma-separated
 | `MAX_EVENTS_PER_BATCH` | `max_events_per_batch` | Maximum events per batch (default: `10`) |
 | `CACHED_FIXTURE_PATH` | `cached_fixture_path` | Path to a cached HTML/JSON/VCR fixture replayed when a live route is blocked |
 | `ENABLE_CEDAR_PARK_CALENDAR` | `enable_cedar_park_calendar` | `true` opts in to the archived-only `cedar_park_calendar` source (default: off) |
-| `EVENTBRITE_SOURCES_PATH` | `eventbrite_sources_path` | Path to a JSON file of Eventbrite API source entries for the opt-in `eventbrite_api` source |
+| `EVENTBRITE_SOURCES_PATH` | `eventbrite_sources_path` | Optional explicit JSON file of Eventbrite API source entries; overrides automatic venue discovery |
+| `EVENTBRITE_DISCOVERY_CACHE_PATH` | `eventbrite_discovery_cache_path` | Cache file for discovered Eventbrite venues (default: `~/.hermes/weekly_local_events/eventbrite_discovered_sources.json`) |
+| `EVENTBRITE_DISCOVERY_TTL_DAYS` | `eventbrite_discovery_ttl_days` | How long a discovery cache stays fresh (default: `30`) |
+| `EVENTBRITE_DISCOVERY_MAX_PAGES` | `eventbrite_discovery_max_pages` | Pages to inspect per discovery listing URL (default: `1`) |
+| `EVENTBRITE_DISCOVERY_MAX_SOURCES` | `eventbrite_discovery_max_sources` | Maximum discovered venues to keep (default: `20`) |
 
 The Eventbrite **credential** variables are deliberately **not** in the
 allowlist; they are read explicitly by the Eventbrite gate/client (see the
@@ -108,9 +112,13 @@ Defaults (verify in code: `Config::DEFAULTS[:sites]` and
 `ScraperRegistry::DEFAULT_SCRAPERS`):
 
 - `Config::DEFAULTS[:sites]` =
-  `austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park cedar_park`
-- `ScraperRegistry::DEFAULT_SCRAPERS` = the same six plus
-  `acl_live stubbss paramount_austin` (nine in total)
+  `austin_chronicle do512 community_impact eventbrite_austin eventbrite_api visit_cedar_park cedar_park`
+- `ScraperRegistry::DEFAULT_SCRAPERS` = the same seven plus
+  `acl_live stubbss paramount_austin` (ten in total)
+
+`eventbrite_api` is credential-gated rather than opt-in: it registers and runs
+when Eventbrite credentials are present, and it discovers Austin venues
+automatically. Without credentials the registry simply skips it.
 
 How the active list is chosen: `Config` derives `enabled_scrapers` from the
 YAML/env `enabled_scrapers` if set, else `sites`, else
@@ -132,6 +140,7 @@ enabled_scrapers:
   - do512
   - community_impact
   - eventbrite_austin
+  - eventbrite_api
   - acl_live
   - stubbss
   - paramount_austin
@@ -141,11 +150,11 @@ enabled_scrapers:
   - cedar_park
 # Optional offline fallback for Akamai-blocked sources:
 cached_fixture_path: ./spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml
-# Opt-ins (both OFF by default; see the sections below):
+# eventbrite_api runs whenever Eventbrite credentials are present. It
+# discovers Austin venues automatically; eventbrite_sources is an optional
+# explicit override (see the Eventbrite section below).
+# Opt-in (OFF by default; see the section below):
 # enable_cedar_park_calendar: true  # also list cedar_park_calendar above to run it
-# eventbrite_api also requires credentials + eventbrite_sources (YAML array)
-# or eventbrite_sources_path / EVENTBRITE_SOURCES_PATH (JSON file), AND
-# listing `eventbrite_api` in enabled_scrapers.
 ```
 
 | Source name | Site | Notes |
@@ -161,7 +170,7 @@ cached_fixture_path: ./spec/fixtures/vcr_cassettes/visit_cedar_park_events.yml
 | `cedar_park` | cedarparktexas.gov | **Authoritative default.** Public CivicEngage RSS feed; see caveat below |
 | `cedar_park_rss` | cedarparktexas.gov | Registered, **not** a default: reads the same RSS feed as `cedar_park`. Explicit opt-in only — enabling both fetches the feed twice |
 | `cedar_park_calendar` | cedarparktexas.gov | **Opt-in, OFF by default.** Archived Wayback snapshot only; never live data |
-| `eventbrite_api` | eventbriteapi.com | **Opt-in, OFF by default.** Authenticated Eventbrite API v3; registered only with credentials + configured sources, and must be listed to run (see below) |
+| `eventbrite_api` | eventbriteapi.com | **Credential-gated.** Authenticated Eventbrite API v3 with automatic Austin venue discovery; an explicit source list/path is optional (see below) |
 | `austin_chronicle_rss`, `austin_chronicle_combined` | austinchronicle.com | Registered variants, not defaults; run only when explicitly listed |
 
 `cedar_park` is the authoritative default Cedar Park source; `cedar_park_rss`
@@ -261,34 +270,44 @@ bundle exec ruby bin/record_vcr_cassettes
 - **`eventbrite_austin` (default, public HTML):** scrapes the public Austin
   listings pages on eventbrite.com. It needs **no token** and no Eventbrite
   credentials at all.
-- **`eventbrite_api` (opt-in, authenticated API v3):** reads events through the
-  authenticated Eventbrite API v3 (`EventbriteApiScraper` →
-  `EventbriteScraper`). It is registered **only** when
-  `Config#eventbrite_api_enabled?` is true — usable credentials **and**
-  configured sources — and it runs only when also listed in `enabled_scrapers`
-  (or `sites`). Credentials alone do not enable it, and listing it without
-  credentials/sources has no effect.
+- **`eventbrite_api` (credential-gated, authenticated API v3):** reads events
+  through the authenticated Eventbrite API v3 (`EventbriteApiScraper` →
+  `EventbriteScraper`). It registers automatically when
+  `Config#eventbrite_api_enabled?` is true, which now means **usable
+  credentials only**.
+
+Eventbrite's API v3 has no city-wide event search, so the API source discovers
+Austin venues from the public discovery pages and turns the most frequently
+listed venues into `/v3/venues/<id>/events/` sources. This is the default; you
+do **not** need to maintain a venue list. Discovery results are cached with a
+TTL (30 days by default) under
+`~/.hermes/weekly_local_events/eventbrite_discovered_sources.json`, and the
+cache is refreshed automatically. `EVENTBRITE_DISCOVERY_*` environment
+variables tune the cache path, TTL, page count, and source cap.
 
 Credentials for the API source are read **explicitly** from the environment by
 the gate/client — they are not `Config::ENV_ALLOWLIST` keys (see above):
 `EVENTBRITE_PRIVATE_TOKEN`, or both `EVENTBRITE_CLIENT_ID` and
-`EVENTBRITE_CLIENT_SECRET`. Sources are configured either as an
+`EVENTBRITE_CLIENT_SECRET`.
+
+An explicit source list remains available as an override. Set either an
 `eventbrite_sources` YAML array in `~/.hermes/weekly_local_events/config.yml`
-or as a JSON file pointed to by `eventbrite_sources_path` /
-`EVENTBRITE_SOURCES_PATH`. Entries are hashes such as
-`{"endpoint": "/v3/venues/<id>/events/"}` (organizer endpoints work the same
-way); pagination follows `?page=N`:
+or a JSON file pointed to by `eventbrite_sources_path` /
+`EVENTBRITE_SOURCES_PATH`. When either is present, discovery is skipped.
+Entries are hashes such as `{"endpoint": "/v3/venues/<id>/events/"}`
+(organizer endpoints work the same way); pagination follows `?page=N`:
 
 ```yaml
 # ~/.hermes/weekly_local_events/config.yml
 enabled_scrapers:
   - eventbrite_api
+# Optional override; omit this to use automatic venue discovery.
 eventbrite_sources:
   - endpoint: "/v3/venues/123456/events/"
 ```
 
 ```json
-// EVENTBRITE_SOURCES_PATH file
+// Optional EVENTBRITE_SOURCES_PATH override
 [{"endpoint": "/v3/venues/123456/events/"}]
 ```
 
@@ -448,6 +467,7 @@ lib/weekly_local_events/
 ├── rate_limiter.rb, event_store.rb # Throttling; structured event persistence (Eventbrite API runner)
 ├── eventbrite_client.rb            # Eventbrite API v3 auth client (private token / OAuth code flow)
 ├── eventbrite_api_client.rb        # Rate-limited Eventbrite API v3 client
+├── eventbrite_source_discovery.rb  # Public-page venue discovery + TTL cache for eventbrite_api
 ├── version.rb                      # Gem version
 ├── scrapers/                       # One scraper class per source (incl. eventbrite_api,
 │                                   # eventbrite_austin, cedar_park, cedar_park_rss,

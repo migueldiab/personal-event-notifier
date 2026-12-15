@@ -19,6 +19,12 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteApiScraper do
   let(:sources_path) { nil }
   let(:inner_scraper) { instance_double(WeeklyLocalEvents::Scrapers::EventbriteScraper) }
   let(:api_client) { instance_double(WeeklyLocalEvents::EventbriteApiClient) }
+  let(:discovered_sources) do
+    [{ 'type' => 'venue', 'id' => '300', 'endpoint' => '/v3/venues/300/events/' }]
+  end
+  let(:discovery) do
+    instance_double(WeeklyLocalEvents::EventbriteSourceDiscovery, discover: discovered_sources)
+  end
 
   let(:raw_event) do
     {
@@ -95,13 +101,33 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteApiScraper do
       expect(events.map(&:title)).to eq(['Wine Tasting'])
     end
 
-    it 'returns [] and warns when no sources are configured' do
+    it 'discovers venue sources when none are explicitly configured' do
       allow(config).to receive_messages(eventbrite_sources: nil, eventbrite_sources_path: nil)
-      no_sources = described_class.new(config, scraper: inner_scraper)
+      discovered = described_class.new(config, scraper: inner_scraper, discovery: discovery)
+
+      discovered.events
+
+      expect(inner_scraper).to have_received(:fetch_events)
+        .with(hash_including(sources: discovered_sources))
+      expect(logger).to have_received(:info).with(/discovered 1 Eventbrite venue sources/)
+    end
+
+    it 'returns [] and warns when discovery finds no venues' do
+      allow(config).to receive_messages(eventbrite_sources: nil, eventbrite_sources_path: nil)
+      allow(discovery).to receive(:discover).and_return([])
+      no_sources = described_class.new(config, scraper: inner_scraper, discovery: discovery)
 
       expect(no_sources.events).to eq([])
       expect(inner_scraper).not_to have_received(:fetch_events)
-      expect(logger).to have_received(:warn).with(/eventbrite_api skipped: no eventbrite_sources/)
+      expect(logger).to have_received(:warn).with(/eventbrite_api skipped: no Eventbrite venue sources/)
+    end
+
+    it 'prefers explicit sources over discovery' do
+      explicit = described_class.new(config, scraper: inner_scraper, discovery: discovery)
+
+      explicit.events
+
+      expect(discovery).not_to have_received(:discover)
     end
 
     it 'accepts a configured sources path when source array is absent' do

@@ -5,13 +5,15 @@ require 'weekly_local_events/event'
 require 'weekly_local_events/venue'
 require 'weekly_local_events/eventbrite_client'
 require 'weekly_local_events/eventbrite_api_client'
+require 'weekly_local_events/eventbrite_source_discovery'
 require 'weekly_local_events/scrapers/eventbrite_scraper'
 
 module WeeklyLocalEvents
   module Scrapers
     # BaseScraper adapter that wires the authenticated Eventbrite API v3 stack
-    # into the scraper registry. Opt-in only: it requires credentials and an
-    # explicit source list/path and is never registered by default.
+    # into the scraper registry. Credential-gated: when credentials are present
+    # it discovers Austin venues automatically, while an explicit source list
+    # or path remains available as an override.
     class EventbriteApiScraper < BaseScraper
       SOURCE_NAME = 'eventbrite_api'
 
@@ -19,13 +21,15 @@ module WeeklyLocalEvents
       # @param scraper [WeeklyLocalEvents::Scrapers::EventbriteScraper, nil]
       #   injectable inner scraper (used by tests)
       # @param api_client [EventbriteApiClient, nil] injectable API client
-      def initialize(config = nil, scraper: nil, api_client: nil)
+      # @param discovery [EventbriteSourceDiscovery, nil] injectable discovery
+      def initialize(config = nil, scraper: nil, api_client: nil, discovery: nil)
         @source_config = config
         cfg = config.is_a?(Hash) ? config.dup : {}
         cfg[:name] = SOURCE_NAME
         super(cfg)
         @inner_scraper = scraper
         @api_client = api_client
+        @discovery = discovery
       end
 
       # Fetch events via the Eventbrite API and convert them to Event objects.
@@ -34,7 +38,7 @@ module WeeklyLocalEvents
       def events
         sources = resolved_sources
         unless sources_configured?(sources)
-          log_warn 'eventbrite_api skipped: no eventbrite_sources or EVENTBRITE_SOURCES_PATH configured'
+          log_warn 'eventbrite_api skipped: no Eventbrite venue sources available'
           return []
         end
 
@@ -76,6 +80,13 @@ module WeeklyLocalEvents
       end
 
       def resolved_sources
+        explicit = explicit_sources
+        return explicit unless blank_sources?(explicit)
+
+        discover_sources
+      end
+
+      def explicit_sources
         cfg = @source_config
         return cfg.eventbrite_sources if cfg.respond_to?(:eventbrite_sources) && !blank_sources?(cfg.eventbrite_sources)
 
@@ -86,9 +97,63 @@ module WeeklyLocalEvents
         end
 
         path = resolved_sources_path
-        return path unless path.to_s.strip.empty?
+        path unless path.to_s.strip.empty?
+      end
 
+      def discover_sources
+        sources = Array(discovery.discover)
+        log_info "eventbrite_api discovered #{sources.length} Eventbrite venue sources" unless sources.empty?
+        sources
+      rescue StandardError => e
+        log_warn "eventbrite_api discovery failed: #{e.class} - #{e.message}"
         nil
+      end
+
+      def discovery
+        @discovery ||= EventbriteSourceDiscovery.new(
+          cache_path: config_value(
+            :eventbrite_discovery_cache_path,
+            EventbriteSourceDiscovery::DEFAULT_CACHE_PATH
+          ),
+          ttl_days: config_value(
+            :eventbrite_discovery_ttl_days,
+            EventbriteSourceDiscovery::DEFAULT_TTL_DAYS
+          ),
+          max_pages: config_value(
+            :eventbrite_discovery_max_pages,
+            EventbriteSourceDiscovery::DEFAULT_MAX_PAGES
+          ),
+          max_sources: config_value(
+            :eventbrite_discovery_max_sources,
+            EventbriteSourceDiscovery::DEFAULT_MAX_SOURCES
+          ),
+          logger: discovery_logger
+        )
+      end
+
+      def config_value(key, default)
+        cfg = @source_config
+        if cfg.respond_to?(key)
+          value = cfg.public_send(key)
+          return value unless blank_config_value?(value)
+        end
+
+        if cfg.is_a?(Hash)
+          value = cfg[key] || cfg[key.to_s]
+          return value unless blank_config_value?(value)
+        end
+
+        default
+      end
+
+      def blank_config_value?(value)
+        value.nil? || (value.respond_to?(:strip) && value.strip.empty?)
+      end
+
+      def discovery_logger
+        return @source_config.logger if @source_config.respond_to?(:logger)
+
+        @config.logger
       end
 
       def resolved_sources_path
@@ -178,13 +243,12 @@ module WeeklyLocalEvents
         text.empty? ? nil : text
       end
 
+      def log_info(msg)
+        discovery_logger&.info("[#{SOURCE_NAME}] #{msg}")
+      end
+
       def log_warn(msg)
-        logger = if @source_config.respond_to?(:logger)
-                   @source_config.logger
-                 else
-                   @config.logger
-                 end
-        logger&.warn("[#{SOURCE_NAME}] #{msg}")
+        discovery_logger&.warn("[#{SOURCE_NAME}] #{msg}")
       end
     end
   end
