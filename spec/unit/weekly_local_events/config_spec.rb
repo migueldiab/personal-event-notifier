@@ -61,8 +61,8 @@ RSpec.describe WeeklyLocalEvents::Config do
       }.to_yaml)
 
       config = described_class.new
-      expect(config.sites).to eq(%w[austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park
-                                    cedar_park])
+      expect(config.sites).to eq(%w[austin_chronicle do512 community_impact eventbrite_austin eventbrite_api
+                                    visit_cedar_park cedar_park])
       expect(config.log_level).to eq('INFO')
       expect(config.date_range_days).to eq(7)
       expect(config.request_timeout).to eq(30)
@@ -300,7 +300,9 @@ RSpec.describe WeeklyLocalEvents::Config do
 
   describe 'Eventbrite API opt-in configuration' do
     let(:eventbrite_env_keys) do
-      %w[EVENTBRITE_PRIVATE_TOKEN EVENTBRITE_CLIENT_ID EVENTBRITE_CLIENT_SECRET EVENTBRITE_SOURCES_PATH]
+      %w[EVENTBRITE_PRIVATE_TOKEN EVENTBRITE_CLIENT_ID EVENTBRITE_CLIENT_SECRET EVENTBRITE_SOURCES_PATH
+         EVENTBRITE_DISCOVERY_CACHE_PATH EVENTBRITE_DISCOVERY_TTL_DAYS
+         EVENTBRITE_DISCOVERY_MAX_PAGES EVENTBRITE_DISCOVERY_MAX_SOURCES]
     end
 
     around do |example|
@@ -339,10 +341,10 @@ RSpec.describe WeeklyLocalEvents::Config do
       expect(described_class.new.eventbrite_api_enabled?).to be(false)
     end
 
-    it 'is disabled when credentials are present but no sources are configured' do
+    it 'is enabled when a private token is present without explicit sources' do
       ENV['EVENTBRITE_PRIVATE_TOKEN'] = 'token'
 
-      expect(described_class.new.eventbrite_api_enabled?).to be(false)
+      expect(described_class.new.eventbrite_api_enabled?).to be(true)
     end
 
     it 'is disabled when sources are configured but credentials are missing' do
@@ -365,6 +367,29 @@ RSpec.describe WeeklyLocalEvents::Config do
       ENV['EVENTBRITE_CLIENT_SECRET'] = 'secret'
 
       expect(described_class.new.eventbrite_api_enabled?).to be(true)
+    end
+
+    it 'exposes automatic discovery defaults' do
+      config = described_class.new
+
+      expect(config.eventbrite_discovery_cache_path)
+        .to eq(WeeklyLocalEvents::EventbriteSourceDiscovery::DEFAULT_CACHE_PATH)
+      expect(config.eventbrite_discovery_ttl_days).to eq(30)
+      expect(config.eventbrite_discovery_max_pages).to eq(1)
+      expect(config.eventbrite_discovery_max_sources).to eq(20)
+    end
+
+    it 'reads discovery settings from ENV' do
+      ENV['EVENTBRITE_DISCOVERY_CACHE_PATH'] = '/tmp/discovered.json'
+      ENV['EVENTBRITE_DISCOVERY_TTL_DAYS'] = '3'
+      ENV['EVENTBRITE_DISCOVERY_MAX_PAGES'] = '5'
+      ENV['EVENTBRITE_DISCOVERY_MAX_SOURCES'] = '8'
+
+      config = described_class.new
+      expect(config.eventbrite_discovery_cache_path).to eq('/tmp/discovered.json')
+      expect(config.eventbrite_discovery_ttl_days).to eq(3)
+      expect(config.eventbrite_discovery_max_pages).to eq(5)
+      expect(config.eventbrite_discovery_max_sources).to eq(8)
     end
 
     it 'does not enable from unrelated lowercased env leakage' do

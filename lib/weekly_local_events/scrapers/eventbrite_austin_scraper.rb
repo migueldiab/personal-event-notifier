@@ -49,8 +49,10 @@ module WeeklyLocalEvents
       # @return [Array<Event>]
       def events
         all_events = []
-        date_range.start_date.to_date.downto(date_range.end_date.to_date) do |date|
-          next if date > Date.today
+        date_range.start_date.to_date.upto(date_range.end_date.to_date) do |date|
+          # The digest is forward-looking; past dates in a wider range are not
+          # useful and Eventbrite's date-filtered pages omit them anyway.
+          next if date < Date.today
 
           events = scrape_page(build_events_url(date))
           all_events.concat(events)

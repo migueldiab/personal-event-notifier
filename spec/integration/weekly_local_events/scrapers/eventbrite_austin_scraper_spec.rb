@@ -11,7 +11,8 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
   let(:date_range) { WeeklyLocalEvents::DateRange.from_days(3) }
   let(:config_with_range) do
     { name: 'eventbrite_austin', base_url: 'https://www.eventbrite.com',
-      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0.1 }
+      date_range: date_range, user_agent: 'TestBot/1.0', rate_limit_delay: 0.1,
+      max_retries: 1 }
   end
   let(:scraper_with_range) { described_class.new(config_with_range) }
 
@@ -219,6 +220,39 @@ RSpec.describe WeeklyLocalEvents::Scrapers::EventbriteAustinScraper do
       events = scraper_with_range.events
       expect(events).to be_an(Array)
       expect(events).to all(be_a(WeeklyLocalEvents::Event))
+    end
+
+    it 'requests every date from today through the end of a forward-looking range' do
+      urls = []
+      allow(scraper_with_range).to receive(:scrape_page) do |url|
+        urls << url
+        []
+      end
+
+      scraper_with_range.events
+
+      expected = (Date.today..(Date.today + 3)).map do |date|
+        "/d/tx--austin/events/?date=#{date.strftime("%Y-%m-%d")}"
+      end
+      expect(urls).to eq(expected)
+    end
+
+    it 'skips dates before today when the range starts in the past' do
+      range = WeeklyLocalEvents::DateRange.new(start: Date.today - 1, end_date: Date.today + 1)
+      with_past = described_class.new(config_with_range.merge(date_range: range))
+      urls = []
+      allow(with_past).to receive(:scrape_page) do |url|
+        urls << url
+        []
+      end
+
+      with_past.events
+
+      expect(urls).to eq(
+        [Date.today, Date.today + 1].map do |date|
+          "/d/tx--austin/events/?date=#{date.strftime("%Y-%m-%d")}"
+        end
+      )
     end
 
     it 'handles network failures gracefully' do

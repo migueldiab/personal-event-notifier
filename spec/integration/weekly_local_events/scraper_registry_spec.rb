@@ -410,8 +410,8 @@ RSpec.describe WeeklyLocalEvents::ScraperRegistry do
         .to eq('WeeklyLocalEvents::Scrapers::EventbriteApiScraper')
     end
 
-    it 'does not list eventbrite_api in DEFAULT_SCRAPERS' do
-      expect(described_class::DEFAULT_SCRAPERS).not_to include('eventbrite_api')
+    it 'lists eventbrite_api in DEFAULT_SCRAPERS' do
+      expect(described_class::DEFAULT_SCRAPERS).to include('eventbrite_api')
     end
 
     it 'registers eventbrite_api as a unique known scraper name' do

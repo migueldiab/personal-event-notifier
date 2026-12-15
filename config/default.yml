@@ -9,7 +9,8 @@ sources:
   - austinchronicle
   - do512
   - communityimpact
-  - visit_cedar_park 
+  - eventbrite_api
+  - visit_cedar_park
   - cedar_park
 interests:
   - Live Music

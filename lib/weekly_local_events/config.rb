@@ -2,6 +2,7 @@
 
 require 'yaml'
 require 'logger'
+require 'weekly_local_events/eventbrite_source_discovery'
 
 module WeeklyLocalEvents
   class Error < StandardError; end
@@ -20,7 +21,8 @@ module WeeklyLocalEvents
   # Access via: WeeklyLocalEvents.config
   class Config
     DEFAULTS = {
-      sites: %w[austin_chronicle do512 community_impact eventbrite_austin visit_cedar_park cedar_park],
+      sites: %w[austin_chronicle do512 community_impact eventbrite_austin eventbrite_api
+                visit_cedar_park cedar_park],
       log_level: 'INFO',
       date_range_days: 7,
       request_timeout: 30,
@@ -52,7 +54,11 @@ module WeeklyLocalEvents
       'MAX_EVENTS_PER_BATCH' => :max_events_per_batch,
       'CACHED_FIXTURE_PATH' => :cached_fixture_path,
       'ENABLE_CEDAR_PARK_CALENDAR' => :enable_cedar_park_calendar,
-      'EVENTBRITE_SOURCES_PATH' => :eventbrite_sources_path
+      'EVENTBRITE_SOURCES_PATH' => :eventbrite_sources_path,
+      'EVENTBRITE_DISCOVERY_CACHE_PATH' => :eventbrite_discovery_cache_path,
+      'EVENTBRITE_DISCOVERY_TTL_DAYS' => :eventbrite_discovery_ttl_days,
+      'EVENTBRITE_DISCOVERY_MAX_PAGES' => :eventbrite_discovery_max_pages,
+      'EVENTBRITE_DISCOVERY_MAX_SOURCES' => :eventbrite_discovery_max_sources
     }.freeze
 
     ARRAY_ENV_KEYS = %w[sites enabled_scrapers].freeze
@@ -116,10 +122,10 @@ module WeeklyLocalEvents
       @enable_cedar_park_calendar
     end
 
-    # Optional Eventbrite API v3 source configuration.
+    # Optional explicit Eventbrite API v3 source override.
     # `eventbrite_sources` is expected as a YAML array of source entries
-    # (hashes with endpoint/id/type). `eventbrite_sources_path` points to a
-    # JSON file containing such entries and may be set via ENV.
+    # (hashes with endpoint/id/type). When absent, `EventbriteApiScraper`
+    # discovers Austin venues from the public discovery pages automatically.
     #
     # @return [Array, nil]
     def eventbrite_sources
@@ -127,6 +133,8 @@ module WeeklyLocalEvents
       value.is_a?(Array) ? value : nil
     end
 
+    # Optional explicit source file override. When absent, discovery is used.
+    #
     # @return [String, nil]
     def eventbrite_sources_path
       value = raw['eventbrite_sources_path']
@@ -136,11 +144,53 @@ module WeeklyLocalEvents
       env.nil? || env.to_s.strip.empty? ? nil : env.to_s
     end
 
-    # Opt-in gate for the Eventbrite API v3 scraper.
-    # Requires usable credentials AND at least one configured source entry/path.
+    # Cache file used by automatic venue discovery.
+    #
+    # @return [String]
+    def eventbrite_discovery_cache_path
+      value = raw['eventbrite_discovery_cache_path']
+      return File.expand_path(value.to_s) unless value.nil? || value.to_s.strip.empty?
+
+      env = ENV.fetch('EVENTBRITE_DISCOVERY_CACHE_PATH', nil)
+      return File.expand_path(env.to_s) unless env.nil? || env.to_s.strip.empty?
+
+      EventbriteSourceDiscovery::DEFAULT_CACHE_PATH
+    end
+
+    # @return [Integer]
+    def eventbrite_discovery_ttl_days
+      numeric_config(
+        'eventbrite_discovery_ttl_days',
+        'EVENTBRITE_DISCOVERY_TTL_DAYS',
+        EventbriteSourceDiscovery::DEFAULT_TTL_DAYS
+      )
+    end
+
+    # @return [Integer]
+    def eventbrite_discovery_max_pages
+      numeric_config(
+        'eventbrite_discovery_max_pages',
+        'EVENTBRITE_DISCOVERY_MAX_PAGES',
+        EventbriteSourceDiscovery::DEFAULT_MAX_PAGES
+      )
+    end
+
+    # @return [Integer]
+    def eventbrite_discovery_max_sources
+      numeric_config(
+        'eventbrite_discovery_max_sources',
+        'EVENTBRITE_DISCOVERY_MAX_SOURCES',
+        EventbriteSourceDiscovery::DEFAULT_MAX_SOURCES
+      )
+    end
+
+    # Credential gate for the Eventbrite API v3 scraper. Sources are discovered
+    # automatically when none are explicitly configured, so credentials alone
+    # are enough to enable the source.
+    #
     # @return [Boolean]
     def eventbrite_api_enabled?
-      eventbrite_credentials_present? && eventbrite_sources_configured?
+      eventbrite_credentials_present?
     end
 
     def logger
@@ -241,11 +291,13 @@ module WeeklyLocalEvents
       ENV.fetch('EVENTBRITE_CLIENT_SECRET', nil)
     end
 
-    def eventbrite_sources_configured?
-      sources = eventbrite_sources
-      return true if sources.is_a?(Array) && !sources.empty?
+    def numeric_config(raw_key, env_key, default)
+      value = raw[raw_key]
+      value = ENV.fetch(env_key, nil) if value.nil? || value.to_s.strip.empty?
+      return default if value.nil? || value.to_s.strip.empty?
 
-      !eventbrite_sources_path.to_s.strip.empty?
+      number = value.to_f
+      number.positive? ? number.to_i : default
     end
   end
 
