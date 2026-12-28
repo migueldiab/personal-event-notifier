@@ -374,6 +374,53 @@ bin/weekly_local_events --notify --days 7
 bin/weekly_local_events --dry-run --json --days 14
 ```
 
+### Offline source plan: `weekly_local_sites list`
+
+`weekly_local_sites list` prints the resolved plan for a run — which sources
+are active and why, which are registered but won't run, notification status,
+and warnings for unknown names in the configured lists. It is completely
+offline: it loads the project `.env` with non-overriding semantics (like the
+real pipeline) but skips required-credentials validation and never constructs
+a Notifier or scraper HTTP client, so it makes no network calls and works with
+an empty `HOME` and no credentials. `--json` may precede the subcommand
+and emits one JSON object with `resolved_from`, `enabled`, `sources`
+(`name`, `active`, `reason`), `notifications_configured`, and `warnings`.
+Unknown names produce warnings but still exit 0; malformed YAML in
+`~/.hermes/weekly_local_events/config.yml` exits 2 with a message on stderr.
+
+```bash
+bin/weekly_local_events weekly_local_sites list
+```
+
+```text
+Resolved sources from: defaults
+Notifications: NOT configured (TELEGRAM_BOT_TOKEN / NOTIFICATION_CHANNEL_ID missing)
+Warnings: none
+Sources:
+  austin_chronicle           active (default)
+  austin_chronicle_rss       inactive (not in enabled list)
+  austin_chronicle_combined  inactive (not in enabled list)
+  do512                      active (default)
+  community_impact           active (default)
+  eventbrite_austin          active (default)
+  acl_live                   inactive (not in enabled list)
+  stubbss                    inactive (not in enabled list)
+  paramount_austin           inactive (not in enabled list)
+  visit_cedar_park           active (default)
+  cedar_park_rss             inactive (not in enabled list)
+  cedar_park                 active (default)
+  cedar_park_calendar        inactive (opt-in flag enable_cedar_park_calendar off)
+  eventbrite_api             inactive (Eventbrite credentials not configured)
+```
+
+```bash
+bin/weekly_local_events --json weekly_local_sites list
+```
+
+```json
+{"resolved_from":"defaults","enabled":["austin_chronicle","do512","community_impact","eventbrite_austin","visit_cedar_park","cedar_park"],"sources":[{"name":"austin_chronicle","active":true,"reason":"default"},{"name":"austin_chronicle_rss","active":false,"reason":"not in enabled list"},{"name":"austin_chronicle_combined","active":false,"reason":"not in enabled list"},{"name":"do512","active":true,"reason":"default"},{"name":"community_impact","active":true,"reason":"default"},{"name":"eventbrite_austin","active":true,"reason":"default"},{"name":"acl_live","active":false,"reason":"not in enabled list"},{"name":"stubbss","active":false,"reason":"not in enabled list"},{"name":"paramount_austin","active":false,"reason":"not in enabled list"},{"name":"visit_cedar_park","active":true,"reason":"default"},{"name":"cedar_park_rss","active":false,"reason":"not in enabled list"},{"name":"cedar_park","active":true,"reason":"default"},{"name":"cedar_park_calendar","active":false,"reason":"opt-in flag off"},{"name":"eventbrite_api","active":false,"reason":"credentials not configured"}],"notifications_configured":false,"warnings":[]}
+```
+
 ### Rake Tasks
 
 ```bash
@@ -455,6 +502,7 @@ lib/weekly_local_events/
 ├── application.rb                  # Orchestrator: scrape → aggregate → notify → Summary
 ├── config.rb                       # Config (YAML + ENV_ALLOWLIST; .env only via load_env_file)
 ├── scraper_registry.rb             # Registered scrapers; active/defaults and opt-in gating
+├── source_plan.rb                  # Offline resolution of the effective source plan
 ├── aggregator.rb                   # Normalize prices, dedupe, date filter, sort, enrich
 ├── notifier.rb                     # Telegram Notifier and TelegramResponse
 ├── summary.rb                      # Run Summary (total, per-source tallies, events, notification)
