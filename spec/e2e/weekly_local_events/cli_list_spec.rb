@@ -22,17 +22,31 @@ RSpec.describe 'bin/weekly_local_events weekly_local_sites list' do # rubocop:di
     env.merge(extra)
   end
 
-  # Run the real binary with an isolated HOME and no credentials. The list
-  # command never constructs scrapers, an HTTP client, or a Notifier, so no
-  # HTTP stubbing or network access is involved.
-  def run_binary(*args, env: {}, config_yaml: nil)
-    Dir.mktmpdir do |home|
+  # Run the real binary in an isolated project copy (bin/, lib/, .bundle/) with
+  # an empty HOME. Config.load_env_file resolves .env relative to lib/, so
+  # copying the code into a tmpdir keeps a developer's local .env out of these
+  # examples unless explicitly passed via dotenv:.
+  # The list command never constructs scrapers, an HTTP client, or a Notifier,
+  # so no HTTP stubbing or network access is involved.
+  def run_binary(*args, env: {}, config_yaml: nil, dotenv: nil)
+    Dir.mktmpdir do |sandbox|
+      %w[bin lib .bundle].each do |dir|
+        source = File.join(REPO_ROOT, dir)
+        FileUtils.cp_r(source, sandbox) if File.exist?(source)
+      end
+      File.write(File.join(sandbox, '.env'), dotenv) if dotenv
+      home = File.join(sandbox, 'home')
+      FileUtils.mkdir_p(home)
       if config_yaml
         config_dir = File.join(home, '.hermes', 'weekly_local_events')
         FileUtils.mkdir_p(config_dir)
         File.write(File.join(config_dir, 'config.yml'), config_yaml)
       end
-      Open3.capture3(clean_env(env).merge('HOME' => home), RbConfig.ruby, '-Ilib', cli_path, *args, chdir: REPO_ROOT)
+      Open3.capture3(
+        clean_env(env).merge('HOME' => home),
+        RbConfig.ruby, '-Ilib', File.join(sandbox, 'bin', 'weekly_local_events'), *args,
+        chdir: sandbox
+      )
     end
   end
 
@@ -41,13 +55,24 @@ RSpec.describe 'bin/weekly_local_events weekly_local_sites list' do # rubocop:di
 
     expect(status.exitstatus).to eq(0)
     expect(stderr).to eq('')
-    expect(stdout).to include('Resolved sources from: defaults (explicit empty = all registered)')
+    expect(stdout).to include('Resolved sources from: defaults')
+    expect(stdout).not_to include('explicit empty = all registered')
     expect(stdout).to include('Notifications: NOT configured (TELEGRAM_BOT_TOKEN / NOTIFICATION_CHANNEL_ID missing)')
     expect(stdout).to include('Warnings: none')
     expect(stdout).to include('austin_chronicle', 'active (default)')
     expect(stdout).to include('eventbrite_api', 'inactive (Eventbrite credentials not configured)')
     expect(stdout).to include('cedar_park_calendar', 'inactive (opt-in flag enable_cedar_park_calendar off)')
     known_names.each { |name| expect(stdout).to include(name) }
+  end
+
+  it 'loads Telegram credentials from the project .env with non-overriding semantics' do
+    stdout, _stderr, status = run_binary(
+      'weekly_local_sites', 'list',
+      dotenv: "TELEGRAM_BOT_TOKEN=dotenv-token\nNOTIFICATION_CHANNEL_ID=-1000\n"
+    )
+
+    expect(status.exitstatus).to eq(0)
+    expect(stdout).to include('Notifications: configured')
   end
 
   it 'reports notifications as configured when dummy Telegram credentials are provided' do
@@ -84,6 +109,16 @@ RSpec.describe 'bin/weekly_local_events weekly_local_sites list' do # rubocop:di
       plan.fetch('sources').select { |source| source.fetch('active') }.map { |source| source.fetch('name') }
     )
     expect(plan.fetch('sources').first.keys.sort).to eq(%w[active name reason])
+  end
+
+  it 'prints the explicit empty list label when the configured list is empty' do
+    stdout, _stderr, status = run_binary(
+      'weekly_local_sites', 'list',
+      env: { 'AUSTIN_EVENT_SITES' => '' }
+    )
+
+    expect(status.exitstatus).to eq(0)
+    expect(stdout).to include('Resolved sources from: explicit empty list = all registered')
   end
 
   it 'exits 0 with a warning for unknown names in ENABLED_SCRAPERS' do

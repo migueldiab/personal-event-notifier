@@ -379,9 +379,10 @@ bin/weekly_local_events --dry-run --json --days 14
 `weekly_local_sites list` prints the resolved plan for a run — which sources
 are active and why, which are registered but won't run, notification status,
 and warnings for unknown names in the configured lists. It is completely
-offline: it skips required-credentials validation, does not load the project
-`.env`, and never constructs a Notifier or scraper HTTP client (so it works
-with an empty `HOME` and no credentials). `--json` may precede the subcommand
+offline: it loads the project `.env` with non-overriding semantics (like the
+real pipeline) but skips required-credentials validation and never constructs
+a Notifier or scraper HTTP client, so it makes no network calls and works with
+an empty `HOME` and no credentials. `--json` may precede the subcommand
 and emits one JSON object with `resolved_from`, `enabled`, `sources`
 (`name`, `active`, `reason`), `notifications_configured`, and `warnings`.
 Unknown names produce warnings but still exit 0; malformed YAML in
@@ -392,7 +393,7 @@ bin/weekly_local_events weekly_local_sites list
 ```
 
 ```text
-Resolved sources from: defaults (explicit empty = all registered)
+Resolved sources from: defaults
 Notifications: NOT configured (TELEGRAM_BOT_TOKEN / NOTIFICATION_CHANNEL_ID missing)
 Warnings: none
 Sources:

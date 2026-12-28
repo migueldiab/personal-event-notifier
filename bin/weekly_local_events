@@ -162,9 +162,10 @@ def reason_label(name, reason)
 end
 
 if options[:subcommand] == "weekly_local_sites" && options[:subcommand_arg] == "list"
-  # Deliberately skips Config.load_env_file and required-credentials validation:
-  # the plan reflects ~/.hermes config + ENV only, with zero network access.
+  # Loads the project .env with non-overriding semantics like the real pipeline,
+  # but skips required-credentials validation and makes no network calls.
   begin
+    WeeklyLocalEvents::Config.load_env_file
     plan_config = WeeklyLocalEvents::Config.new(require_credentials: false)
     plan = WeeklyLocalEvents::SourcePlan.build(plan_config)
   rescue WeeklyLocalEvents::ConfigError => e
@@ -178,7 +179,7 @@ if options[:subcommand] == "weekly_local_sites" && options[:subcommand_arg] == "
   if options[:json]
     puts WeeklyLocalEvents::SourcePlan.to_json(plan)
   else
-    origin = plan[:resolved_from] == "defaults" ? "defaults (explicit empty = all registered)" : plan[:resolved_from]
+    origin = plan[:resolved_from] == "empty-is-all" ? "explicit empty list = all registered" : plan[:resolved_from]
     puts "Resolved sources from: #{origin}"
     if plan[:notifications_configured]
       puts "Notifications: configured"
