@@ -7,6 +7,7 @@
 #   bin/weekly_local_events --help
 #   bin/weekly_local_events --json --days 14
 #   bin/weekly_local_events --notify --days 7
+#   bin/weekly_local_events weekly_local_sites list
 #   bin/weekly_local_events weekly_local_sites all
 #   bin/weekly_local_events weekly_local_sites austin_chronicle
 
@@ -26,6 +27,7 @@ $LOAD_PATH.unshift(GEM_LIB_DIR) unless $LOAD_PATH.include?(GEM_LIB_DIR)
 require "weekly_local_events"
 require "weekly_local_events/config"
 require "weekly_local_events/scraper_registry"
+require "weekly_local_events/source_plan"
 require "weekly_local_events/notifier"
 require "weekly_local_events/aggregator"
 require "weekly_local_events/application"
@@ -71,12 +73,15 @@ parser = OptionParser.new do |opts|
         --log-level LEVEL            Set log level: DEBUG, INFO, WARN, ERROR (default: INFO).
 
     Subcommands:
+        weekly_local_sites list      Show the offline resolved source plan (no credentials).
         weekly_local_sites all       Run all configured scrapers.
         weekly_local_sites <name>    Run a specific scraper by name.
 
     Examples:
         weekly_local_events --json --days 14
         weekly_local_events --notify --days 7
+        weekly_local_events weekly_local_sites list
+        weekly_local_events --json weekly_local_sites list
         weekly_local_events weekly_local_sites all
         weekly_local_events weekly_local_sites austin_chronicle
   BANNER
@@ -139,6 +144,61 @@ end
 if options[:days] > 365
   $stderr.puts "Error: --days must be <= 365, got #{options[:days]}"
   exit EXIT_CONFIG_ERROR
+end
+
+# ─── Subcommand: weekly_local_sites list (offline, no credentials) ─────────────
+
+# Human-readable suffix for the stable reason tokens in SourcePlan.
+def reason_label(name, reason)
+  case reason
+  when "credentials not configured"
+    "Eventbrite credentials not configured"
+  when "opt-in flag off"
+    flag = WeeklyLocalEvents::ScraperRegistry::OPT_IN_SCRAPERS.fetch(name).to_s.delete_suffix("?")
+    "opt-in flag #{flag} off"
+  else
+    reason
+  end
+end
+
+if options[:subcommand] == "weekly_local_sites" && options[:subcommand_arg] == "list"
+  # Deliberately skips Config.load_env_file and required-credentials validation:
+  # the plan reflects ~/.hermes config + ENV only, with zero network access.
+  begin
+    plan_config = WeeklyLocalEvents::Config.new(require_credentials: false)
+    plan = WeeklyLocalEvents::SourcePlan.build(plan_config)
+  rescue WeeklyLocalEvents::ConfigError => e
+    $stderr.puts "Configuration error: #{e.message}"
+    exit EXIT_CONFIG_ERROR
+  rescue StandardError => e
+    $stderr.puts "Error loading configuration: #{e.class} - #{e.message}"
+    exit EXIT_CONFIG_ERROR
+  end
+
+  if options[:json]
+    puts WeeklyLocalEvents::SourcePlan.to_json(plan)
+  else
+    origin = plan[:resolved_from] == "defaults" ? "defaults (explicit empty = all registered)" : plan[:resolved_from]
+    puts "Resolved sources from: #{origin}"
+    if plan[:notifications_configured]
+      puts "Notifications: configured"
+    else
+      puts "Notifications: NOT configured (TELEGRAM_BOT_TOKEN / NOTIFICATION_CHANNEL_ID missing)"
+    end
+    if plan[:warnings].empty?
+      puts "Warnings: none"
+    else
+      puts "Warnings:"
+      plan[:warnings].each { |warning| puts "  - #{warning}" }
+    end
+    puts "Sources:"
+    plan[:sources].each do |source|
+      status = source[:active] ? "active" : "inactive"
+      puts format("  %-25s %s (%s)", source[:name], status, reason_label(source[:name], source[:reason]))
+    end
+  end
+
+  exit EXIT_SUCCESS
 end
 
 # ─── Load configuration ───────────────────────────────────────────────────────
